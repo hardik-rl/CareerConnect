@@ -7,6 +7,8 @@ import {
   getAdminCompanies,
   getAdminJobs,
   getAdminApplications,
+  createAdminCompany,
+  updateAdminCompany,
 } from "../controllers/admin.controller.js";
 
 import {
@@ -27,6 +29,9 @@ router.get("/users", getAdminUsers);
 
 // Companies management - list
 router.get("/companies", getAdminCompanies);
+router.post("/companies", createAdminCompany);
+
+router.put("/companies/:id", updateAdminCompany);
 
 // Jobs management - list
 router.get("/jobs", getAdminJobs);

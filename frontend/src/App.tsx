@@ -38,6 +38,7 @@ import JobSeekerJobDetails from "./jobseeker/pages/JobDetails";
 import EmployerJobDetails from "./employer/pages/JobDetails";
 import EmployerApplicationsDetails from "./employer/pages/EmployerApplicationsDetails";
 import JobSeekerApplicationsDetails from "./jobseeker/pages/JobSeekerApplicationsDetails";
+import { ToastContainer } from "react-toastify";
 
 function App() {
 
@@ -117,6 +118,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+        <ToastContainer />
       </BrowserRouter>
     </>
   )

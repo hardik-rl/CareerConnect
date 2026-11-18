@@ -1,50 +1,475 @@
 
+// import type { Request, Response } from "express";
+// import prisma from "../lib/prisma.js";
+
+// // Admin Dashboard
+// export const getAdminDashboard = async (
+//   _req: Request,
+//   res: Response,
+// ) => {
+//   try {
+//     const startDate = new Date();
+// startDate.setUTCHours(0, 0, 0, 0);
+// startDate.setUTCDate(startDate.getUTCDate() - 6);
+
+// const applicationDates = await prisma.application.findMany({
+//   where: {
+//     createdAt: {
+//       gte: startDate,
+//     },
+//   },
+//   select: {
+//     createdAt: true,
+//   },
+// });
+
+// const dailyCounts = new Map<string, number>();
+
+// for (let i = 0; i < 7; i++) {
+//   const date = new Date(startDate);
+//   date.setUTCDate(startDate.getUTCDate() + i);
+
+//   const key = date.toISOString().slice(0, 10);
+//   dailyCounts.set(key, 0);
+// }
+
+// for (const application of applicationDates) {
+//   const key = new Date(application.createdAt).toISOString().slice(0, 10);
+
+//   dailyCounts.set(key, (dailyCounts.get(key) ?? 0) + 1);
+// }
+
+// const applicationActivity = Array.from(dailyCounts.entries()).map(
+//   ([date, count]) => ({
+//     date,
+//     count,
+//   })
+// );
+//     const [
+//       totalUsers,
+//       totalJobSeekers,
+//       totalEmployers,
+//       totalCompanies,
+//       totalJobs,
+//       activeJobs,
+//       totalApplications,
+//       recentJobs,
+//       recentApplications,
+//     ] = await Promise.all([
+//       prisma.user.count(),
+
+//       prisma.user.count({
+//         where: { role: "JOB_SEEKER" },
+//       }),
+
+//       prisma.user.count({
+//         where: { role: "EMPLOYER" },
+//       }),
+
+//       prisma.company.count(),
+
+//       prisma.job.count(),
+
+//       prisma.job.count({
+//         where: { isActive: true },
+//       }),
+
+//       prisma.application.count(),
+
+//       prisma.job.findMany({
+//         take: 5,
+//         orderBy: { createdAt: "desc" },
+//         select: {
+//           id: true,
+//           title: true,
+//           location: true,
+//           isActive: true,
+//           createdAt: true,
+//           company: {
+//             select: {
+//               id: true,
+//               name: true,
+//             },
+//           },
+//         },
+//       }),
+
+//       prisma.application.findMany({
+//         take: 5,
+//         orderBy: { createdAt: "desc" },
+//         select: {
+//           id: true,
+//           status: true,
+//           createdAt: true,
+//           user: {
+//             select: {
+//               id: true,
+//               name: true,
+//               email: true,
+//             },
+//           },
+//           job: {
+//             select: {
+//               id: true,
+//               title: true,
+//               company: {
+//                 select: {
+//                   name: true,
+//                 },
+//               },
+//             },
+//           },
+//         },
+//       }),
+//     ]);
+
+//     return res.status(200).json({
+//       success: true,
+//       data: {
+//         stats: {
+//           totalUsers,
+//           totalJobSeekers,
+//           totalEmployers,
+//           totalCompanies,
+//           totalJobs,
+//           activeJobs,
+//           inactiveJobs: totalJobs - activeJobs,
+//           totalApplications,
+          
+//         },
+//         recentJobs,
+//         recentApplications,
+//         applicationActivity
+//       },
+//     });
+//   } catch (error) {
+//     console.error("Admin dashboard error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to load admin dashboard",
+//     });
+//   }
+// };
+
+// // Admin: Get all users
+// export const getAdminUsers = async (
+//   _req: Request,
+//   res: Response,
+// ) => {
+//   try {
+//     const users = await prisma.user.findMany({
+//       orderBy: { createdAt: "desc" },
+//       select: {
+//         id: true,
+//         name: true,
+//         email: true,
+//         role: true,
+//         createdAt: true,
+//       },
+//     });
+
+//     return res.status(200).json({
+//       success: true,
+//       count: users.length,
+//       data: users,
+//     });
+//   } catch (error) {
+//     console.error("Admin users error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to fetch users",
+//     });
+//   }
+// };
+
+// // Admin: Get all companies
+// export const getAdminCompanies = async (
+//   _req: Request,
+//   res: Response,
+// ) => {
+//   try {
+//     const companies = await prisma.company.findMany({
+//       orderBy: { createdAt: "desc" },
+//       select: {
+//         id: true,
+//         name: true,
+//         description: true,
+//         website: true,
+//         location: true,
+//         createdAt: true,
+//         userId: true,
+//         jobs: true,
+//       },
+//     });
+
+//     return res.status(200).json({
+//       success: true,
+//       count: companies.length,
+//       data: companies,
+//     });
+//   } catch (error) {
+//     console.error("Admin companies error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to fetch companies",
+//     });
+//   }
+// };
+
+// // Admin: Get all jobs
+// export const getAdminJobs = async (
+//   _req: Request,
+//   res: Response,
+// ) => {
+//   try {
+//     const jobs = await prisma.job.findMany({
+//       orderBy: { createdAt: "desc" },
+//       include: {
+//         company: {
+//           select: {
+//             id: true,
+//             name: true,
+//           },
+//         },
+//       },
+//     });
+
+//     return res.status(200).json({
+//       success: true,
+//       count: jobs.length,
+//       data: jobs,
+//     });
+//   } catch (error) {
+//     console.error("Admin jobs error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to fetch jobs",
+//     });
+//   }
+// };
+
+// // Admin: Get all applications
+// export const getAdminApplications = async (
+//   _req: Request,
+//   res: Response,
+// ) => {
+//   try {
+//     const applications = await prisma.application.findMany({
+//       orderBy: { createdAt: "desc" },
+//       include: {
+//         user: {
+//           select: {
+//             id: true,
+//             name: true,
+//             email: true,
+//           },
+//         },
+//         job: {
+//           select: {
+//             id: true,
+//             title: true,
+//             company: {
+//               select: {
+//                 id: true,
+//                 name: true,
+//               },
+//             },
+//           },
+//         },
+//       },
+//     });
+
+//     return res.status(200).json({
+//       success: true,
+//       count: applications.length,
+//       data: applications,
+//     });
+//   } catch (error) {
+//     console.error("Admin applications error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Unable to fetch applications",
+//     });
+//   }
+// };
+
+
+
+// export const createAdminCompany = async (
+//   req: Request,
+//   res: Response
+// ) => {
+//   try {
+//     const {
+//       name,
+//       description,
+//       website,
+//       location,
+//       userId,
+//     } = req.body;
+
+//     // Required validation
+//     if (
+//       !name ||
+//       typeof name !== "string" ||
+//       !name.trim()
+//     ) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Company name is required.",
+//       });
+//     }
+
+//     if (!userId || typeof userId !== "string") {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Please select an employer.",
+//       });
+//     }
+    
+
+//     // Check employer exists
+//     const employer = await prisma.user.findUnique({
+//       where: {
+//         id: userId,
+//       },
+//       select: {
+//         id: true,
+//         role: true,
+//       },
+//     });
+
+//     if (!employer) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Employer not found.",
+//       });
+//     }
+
+//     if (employer.role !== "EMPLOYER") {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Selected user is not an employer.",
+//       });
+//     }
+
+//     // Check if employer already has a company
+// const existingCompany = await prisma.company.findUnique({
+//   where: {
+//     userId,
+//   },
+// });
+
+// if (existingCompany) {
+//   return res.status(409).json({
+//     success: false,
+//     message: `${employer.id} already has a company registered.`,
+//   });
+// }
+
+//     // Create company
+//     const company = await prisma.company.create({
+//       data: {
+//         name: name.trim(),
+//         description: description?.trim() || null,
+//         website: website?.trim() || null,
+//         location: location?.trim() || null,
+//         userId,
+//       },
+//       include: {
+//         _count: {
+//           select: {
+//             jobs: true,
+//           },
+//         },
+//       },
+//     });
+
+//     return res.status(201).json({
+//       success: true,
+//       message: "Company created successfully.",
+//       data: company,
+//     });
+
+//   } catch (error: any) {
+//   console.error("Create admin company error:", error);
+
+//   if (error.code === "P2002") {
+//     return res.status(409).json({
+//       success: false,
+//       message: "This employer already has a company registered.",
+//     });
+//   }
+
+//   return res.status(500).json({
+//     success: false,
+//     message: "Unable to create company.",
+//   });
+// }
+// };
+
+
+
 import type { Request, Response } from "express";
 import prisma from "../lib/prisma.js";
 
-// Admin Dashboard
+// ========================================
+// ADMIN DASHBOARD
+// ========================================
+
 export const getAdminDashboard = async (
   _req: Request,
-  res: Response,
+  res: Response
 ) => {
   try {
     const startDate = new Date();
-startDate.setUTCHours(0, 0, 0, 0);
-startDate.setUTCDate(startDate.getUTCDate() - 6);
+    startDate.setUTCHours(0, 0, 0, 0);
+    startDate.setUTCDate(startDate.getUTCDate() - 6);
 
-const applicationDates = await prisma.application.findMany({
-  where: {
-    createdAt: {
-      gte: startDate,
-    },
-  },
-  select: {
-    createdAt: true,
-  },
-});
+    const applicationDates = await prisma.application.findMany({
+      where: {
+        createdAt: {
+          gte: startDate,
+        },
+      },
+      select: {
+        createdAt: true,
+      },
+    });
 
-const dailyCounts = new Map<string, number>();
+    const dailyCounts = new Map<string, number>();
 
-for (let i = 0; i < 7; i++) {
-  const date = new Date(startDate);
-  date.setUTCDate(startDate.getUTCDate() + i);
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startDate);
+      date.setUTCDate(startDate.getUTCDate() + i);
 
-  const key = date.toISOString().slice(0, 10);
-  dailyCounts.set(key, 0);
-}
+      const key = date.toISOString().slice(0, 10);
+      dailyCounts.set(key, 0);
+    }
 
-for (const application of applicationDates) {
-  const key = new Date(application.createdAt).toISOString().slice(0, 10);
+    for (const application of applicationDates) {
+      const key = new Date(application.createdAt)
+        .toISOString()
+        .slice(0, 10);
 
-  dailyCounts.set(key, (dailyCounts.get(key) ?? 0) + 1);
-}
+      dailyCounts.set(
+        key,
+        (dailyCounts.get(key) ?? 0) + 1
+      );
+    }
 
-const applicationActivity = Array.from(dailyCounts.entries()).map(
-  ([date, count]) => ({
-    date,
-    count,
-  })
-);
+    const applicationActivity = Array.from(
+      dailyCounts.entries()
+    ).map(([date, count]) => ({
+      date,
+      count,
+    }));
+
     const [
       totalUsers,
       totalJobSeekers,
@@ -135,11 +560,10 @@ const applicationActivity = Array.from(dailyCounts.entries()).map(
           activeJobs,
           inactiveJobs: totalJobs - activeJobs,
           totalApplications,
-          
         },
         recentJobs,
         recentApplications,
-        applicationActivity
+        applicationActivity,
       },
     });
   } catch (error) {
@@ -152,10 +576,13 @@ const applicationActivity = Array.from(dailyCounts.entries()).map(
   }
 };
 
-// Admin: Get all users
+// ========================================
+// ADMIN: GET ALL USERS
+// ========================================
+
 export const getAdminUsers = async (
   _req: Request,
-  res: Response,
+  res: Response
 ) => {
   try {
     const users = await prisma.user.findMany({
@@ -184,10 +611,13 @@ export const getAdminUsers = async (
   }
 };
 
-// Admin: Get all companies
+// ========================================
+// ADMIN: GET ALL COMPANIES
+// ========================================
+
 export const getAdminCompanies = async (
   _req: Request,
-  res: Response,
+  res: Response
 ) => {
   try {
     const companies = await prisma.company.findMany({
@@ -200,6 +630,11 @@ export const getAdminCompanies = async (
         location: true,
         createdAt: true,
         userId: true,
+        _count: {
+          select: {
+            jobs: true,
+          },
+        },
       },
     });
 
@@ -218,10 +653,13 @@ export const getAdminCompanies = async (
   }
 };
 
-// Admin: Get all jobs
+// ========================================
+// ADMIN: GET ALL JOBS
+// ========================================
+
 export const getAdminJobs = async (
   _req: Request,
-  res: Response,
+  res: Response
 ) => {
   try {
     const jobs = await prisma.job.findMany({
@@ -251,10 +689,13 @@ export const getAdminJobs = async (
   }
 };
 
-// Admin: Get all applications
+// ========================================
+// ADMIN: GET ALL APPLICATIONS
+// ========================================
+
 export const getAdminApplications = async (
   _req: Request,
-  res: Response,
+  res: Response
 ) => {
   try {
     const applications = await prisma.application.findMany({
@@ -293,6 +734,244 @@ export const getAdminApplications = async (
     return res.status(500).json({
       success: false,
       message: "Unable to fetch applications",
+    });
+  }
+};
+
+// ========================================
+// ADMIN: CREATE COMPANY
+// ========================================
+
+export const createAdminCompany = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const {
+      name,
+      description,
+      website,
+      location,
+      userId,
+    } = req.body;
+
+    // Validate company name
+    if (
+      !name ||
+      typeof name !== "string" ||
+      !name.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Company name is required.",
+      });
+    }
+
+    // Validate employer selection
+    if (!userId || typeof userId !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Please select an employer.",
+      });
+    }
+
+    const normalizedName = name.trim();
+
+    // Check whether employer exists
+    const employer = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        role: true,
+      },
+    });
+
+    if (!employer) {
+      return res.status(404).json({
+        success: false,
+        message: "Employer not found.",
+      });
+    }
+
+    // Check employer role
+    if (employer.role !== "EMPLOYER") {
+      return res.status(400).json({
+        success: false,
+        message: "Selected user is not an employer.",
+      });
+    }
+
+    // Check if this employer already has a company
+    const existingEmployerCompany =
+      await prisma.company.findUnique({
+        where: {
+          userId,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      });
+
+    if (existingEmployerCompany) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This employer already has a company registered.",
+      });
+    }
+
+    // Check duplicate company name (case-insensitive)
+    const existingCompanyName =
+      await prisma.company.findFirst({
+        where: {
+          name: {
+            equals: normalizedName,
+            mode: "insensitive",
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      });
+
+    if (existingCompanyName) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "A company with this name already exists.",
+      });
+    }
+
+    // Create company
+    const company = await prisma.company.create({
+      data: {
+        name: normalizedName,
+        description:
+          typeof description === "string"
+            ? description.trim() || null
+            : null,
+        website:
+          typeof website === "string"
+            ? website.trim() || null
+            : null,
+        location:
+          typeof location === "string"
+            ? location.trim() || null
+            : null,
+        userId,
+      },
+      include: {
+        _count: {
+          select: {
+            jobs: true,
+          },
+        },
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Company created successfully.",
+      data: company,
+    });
+  } catch (error: any) {
+    console.error("Create admin company error:", error);
+
+    // Handle duplicate unique userId constraint
+    if (error?.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This employer already has a company registered.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create company.",
+    });
+  }
+};
+
+
+export const updateAdminCompany = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const { id } = req.params;
+
+    const { name, description, website, location } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Company name is required.",
+      });
+    }
+
+    const existingCompany = await prisma.company.findUnique({
+      where: { id },
+    });
+
+    if (!existingCompany) {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found.",
+      });
+    }
+
+    const normalizedName = name.trim();
+
+    const duplicateCompany = await prisma.company.findFirst({
+      where: {
+        id: { not: id },
+        name: {
+          equals: normalizedName,
+          mode: "insensitive",
+        },
+      },
+    });
+
+    if (duplicateCompany) {
+      return res.status(409).json({
+        success: false,
+        message: "A company with this name already exists.",
+      });
+    }
+
+    const updatedCompany = await prisma.company.update({
+      where: { id },
+      data: {
+        name: normalizedName,
+        description: description?.trim() || null,
+        website: website?.trim() || null,
+        location: location?.trim() || null,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Company updated successfully.",
+      data: updatedCompany,
+    });
+  } catch (error: any) {
+    console.error("Update company error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "Company name already exists.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update company.",
     });
   }
 };

@@ -1,4 +1,9 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { MoveLeft } from "lucide-react";
@@ -15,25 +20,27 @@ type JobFormData = {
   responsibilities: string;
 };
 
+type CompanyResponse = {
+  id: string;
+  name: string;
+};
+
 const initialFormData: JobFormData = {
   jobTitle: "",
   company: "",
   location: "",
-  employmentType: "",
-  experience: "",
+  employmentType: "FULL_TIME",
+  experience: "ENTRY",
   salaryRange: "",
   skills: "",
-  jobDescription:
-    "",
-  responsibilities:
-    "",
+  jobDescription: "",
+  responsibilities: "",
 };
 
 const inputClass =
   "w-full rounded-lg border border-transparent bg-[#F8F9FB] px-4 py-3 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-500";
 
-const labelClass =
-  "block text-xs font-semibold text-slate-500";
+const labelClass = "block text-xs font-semibold text-slate-500";
 
 function parseSalaryRange(value: string) {
   const numbers = value.match(/\d+(?:\.\d+)?/g);
@@ -58,12 +65,73 @@ export default function PostNewJob() {
 
   const [formData, setFormData] =
     useState<JobFormData>(initialFormData);
+
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
+  const [companyLoading, setCompanyLoading] = useState(true);
+  const [companyError, setCompanyError] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  // Load the company linked to the logged-in employer.
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchMyCompany = async () => {
+      try {
+        setCompanyLoading(true);
+        setCompanyError("");
+
+        const response = await api.get("/companies/me");
+
+        // Supports either { data: company } or { data: { company } }.
+        const companyData: CompanyResponse | undefined =
+          response.data?.data?.company ?? response.data?.data;
+
+        if (!companyData?.id || !companyData?.name) {
+          throw new Error(
+            "No company is linked to your employer account.",
+          );
+        }
+
+        if (isMounted) {
+          setFormData((previous) => ({
+            ...previous,
+            company: companyData.name,
+          }));
+        }
+      } catch (err: unknown) {
+        const apiError = err as {
+          response?: {
+            data?: { message?: string };
+          };
+          message?: string;
+        };
+
+        if (isMounted) {
+          setCompanyError(
+            apiError.response?.data?.message ||
+              apiError.message ||
+              "Unable to load your company. Please contact Admin.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setCompanyLoading(false);
+        }
+      }
+    };
+
+    void fetchMyCompany();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleChange = (
-    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+    event: ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
   ) => {
     const { name, value } = event.target;
 
@@ -73,13 +141,21 @@ export default function PostNewJob() {
     }));
   };
 
-  const submitJob = async (
-    event: FormEvent<HTMLFormElement>,
-    isDraft: boolean,
-  ) => {
-    event.preventDefault();
+  const submitJob = async (isDraft: boolean) => {
     setError("");
     setMessage("");
+
+    if (companyLoading) {
+      setError("Please wait while your company information loads.");
+      return;
+    }
+
+    if (!formData.company || companyError) {
+      setError(
+        "Your company is not linked to your account. Please contact Admin.",
+      );
+      return;
+    }
 
     if (!formData.jobTitle.trim() || !formData.location.trim()) {
       setError("Please enter a job title and location.");
@@ -99,12 +175,6 @@ export default function PostNewJob() {
       title: formData.jobTitle.trim(),
       location: formData.location.trim(),
       description: formData.jobDescription.trim(),
-      // requirements: [
-      //   `Required skills: ${formData.skills.trim()}`,
-      //   `Responsibilities:\n${formData.responsibilities.trim()}`,
-      // ]
-      //   .filter(Boolean)
-      //   .join("\n\n"),
       requirements: [
         ...formData.skills
           .split(",")
@@ -116,11 +186,13 @@ export default function PostNewJob() {
           .filter(Boolean),
       ],
       jobType: formData.employmentType,
-      // experienceLevel: getExperienceLevel(formData.experience),
       experienceLevel: formData.experience,
       salaryMin,
       salaryMax,
       isActive: !isDraft,
+
+      // Do not send company name or companyId from the frontend.
+      // Backend must resolve the company using the logged-in employer.
     };
 
     try {
@@ -128,18 +200,15 @@ export default function PostNewJob() {
 
       await api.post("/jobs", payload);
 
-      if (isDraft) {
-        setMessage("Job draft saved successfully.");
-      } else {
-        setMessage("Job published successfully!");
-      }
+      const successMessage = isDraft
+        ? "Job draft saved successfully."
+        : "Job published successfully!";
 
-      // Navigate to Manage Jobs after a successful API response.
+      setMessage(successMessage);
+
       navigate("/employer/managejobs", {
         state: {
-          message: isDraft
-            ? "Job draft saved successfully."
-            : "Job published successfully!",
+          message: successMessage,
         },
       });
     } catch (err: unknown) {
@@ -152,7 +221,7 @@ export default function PostNewJob() {
 
       setError(
         apiError.response?.data?.message ||
-        "Unable to save this job. Please check your details and try again.",
+          "Unable to save this job. Please check your details and try again.",
       );
     } finally {
       setSubmitting(false);
@@ -163,12 +232,19 @@ export default function PostNewJob() {
     <div className="min-h-screen bg-[#F8F9FB] px-4 py-8 font-sans text-slate-900 md:py-10">
       <div className="space-y-8">
         <div className="space-y-1">
-          <button className="flex items-center gap-2 cursor-pointer mb-3 text-md font-medium text-indigo-600 hover:text-indigo-700" onClick={() => navigate("/employer/managejobs")}>
-            <MoveLeft  size={20}/> Back to Manage Jobs
+          <button
+            type="button"
+            className="mb-3 flex cursor-pointer items-center gap-2 text-md font-medium text-indigo-600 hover:text-indigo-700"
+            onClick={() => navigate("/employer/managejobs")}
+          >
+            <MoveLeft size={20} />
+            Back to Manage Jobs
           </button>
+
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A] md:text-3xl">
             Post a Job
           </h1>
+
           <p className="text-sm text-slate-500">
             Create a complete job listing and publish it to candidates.
           </p>
@@ -199,8 +275,20 @@ export default function PostNewJob() {
             </div>
           )}
 
+          {companyError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {companyError}
+            </div>
+          )}
+
           <form
-            onSubmit={(event) => void submitJob(event, false)}
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              void submitJob(false);
+            }}
             className="space-y-6"
           >
             <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
@@ -208,6 +296,7 @@ export default function PostNewJob() {
                 <label htmlFor="jobTitle" className={labelClass}>
                   Job title *
                 </label>
+
                 <input
                   required
                   id="jobTitle"
@@ -223,13 +312,21 @@ export default function PostNewJob() {
                 <label htmlFor="company" className={labelClass}>
                   Company
                 </label>
+
                 <input
                   id="company"
                   name="company"
-                  value={formData.company}
+                  value={
+                    companyLoading
+                      ? "Loading company..."
+                      : formData.company
+                  }
                   readOnly
-                  className={`${inputClass} cursor-not-allowed text-slate-500`}
+                  disabled={companyLoading || !!companyError}
+                  className={`${inputClass} cursor-not-allowed focus:!ring-0 focus:!outline-none focus:!border-0 text-slate-500`}
+                  placeholder="Company name"
                 />
+
                 <p className="text-xs text-slate-400">
                   Company is linked to your employer account.
                 </p>
@@ -239,6 +336,7 @@ export default function PostNewJob() {
                 <label htmlFor="location" className={labelClass}>
                   Location *
                 </label>
+
                 <input
                   required
                   id="location"
@@ -254,11 +352,13 @@ export default function PostNewJob() {
                 <label htmlFor="employmentType" className={labelClass}>
                   Employment type *
                 </label>
+
                 <select
                   id="employmentType"
                   name="employmentType"
                   value={formData.employmentType}
                   onChange={handleChange}
+                  required
                   className={inputClass}
                 >
                   <option value="FULL_TIME">Full-time</option>
@@ -269,18 +369,18 @@ export default function PostNewJob() {
                 </select>
               </div>
 
-
               <div className="space-y-2">
-                <label htmlFor="experience" className="block text-xs font-semibold text-slate-500">
+                <label htmlFor="experience" className={labelClass}>
                   Experience level *
                 </label>
+
                 <select
                   id="experience"
                   name="experience"
                   value={formData.experience}
                   onChange={handleChange}
                   required
-                  className="w-full rounded-lg border border-transparent bg-[#F8F9FB] px-4 py-3 text-sm text-slate-800 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-500"
+                  className={inputClass}
                 >
                   <option value="ENTRY">Entry level</option>
                   <option value="JUNIOR">Junior</option>
@@ -294,6 +394,7 @@ export default function PostNewJob() {
                 <label htmlFor="salaryRange" className={labelClass}>
                   Salary range (LPA)
                 </label>
+
                 <input
                   id="salaryRange"
                   name="salaryRange"
@@ -302,6 +403,7 @@ export default function PostNewJob() {
                   className={inputClass}
                   placeholder="e.g. 12-18"
                 />
+
                 <p className="text-xs text-slate-400">
                   Enter annual salary in lakhs, e.g. 12-18.
                 </p>
@@ -312,6 +414,7 @@ export default function PostNewJob() {
               <label htmlFor="skills" className={labelClass}>
                 Required skills
               </label>
+
               <input
                 id="skills"
                 name="skills"
@@ -326,6 +429,7 @@ export default function PostNewJob() {
               <label htmlFor="jobDescription" className={labelClass}>
                 Job description *
               </label>
+
               <textarea
                 required
                 id="jobDescription"
@@ -342,6 +446,7 @@ export default function PostNewJob() {
               <label htmlFor="responsibilities" className={labelClass}>
                 Responsibilities
               </label>
+
               <textarea
                 id="responsibilities"
                 name="responsibilities"
@@ -356,17 +461,13 @@ export default function PostNewJob() {
             <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                disabled={submitting}
-                onClick={(event) => {
-                  const form = event.currentTarget.form;
-                  if (form) void submitJob(
-                    {
-                      ...({ preventDefault: () => { } } as FormEvent<HTMLFormElement>),
-                      currentTarget: form,
-                    } as FormEvent<HTMLFormElement>,
-                    true,
-                  );
-                }}
+                disabled={
+                  submitting ||
+                  companyLoading ||
+                  !!companyError ||
+                  !formData.company
+                }
+                onClick={() => void submitJob(true)}
                 className="rounded-lg bg-[#0F172A] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Saving..." : "Save Draft"}
@@ -374,7 +475,12 @@ export default function PostNewJob() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={
+                  submitting ||
+                  companyLoading ||
+                  !!companyError ||
+                  !formData.company
+                }
                 className="rounded-lg bg-[#5C5CFF] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Publishing..." : "Publish Job"}

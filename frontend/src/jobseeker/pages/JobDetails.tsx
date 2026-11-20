@@ -273,6 +273,13 @@ const handleApply = async () => {
   return (
     <main className="min-h-screen bg-[#f8f9fb] text-[#151b2b]">
       <div className="mx-auto max-w-[1240px] px-5 pb-16 pt-7 sm:pt-10 xl:px-0">
+        <Link
+          to="/job-list"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#687386] transition hover:text-[#2954f2]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Link>
         <nav
           aria-label="Breadcrumb"
           className="mb-6 flex flex-wrap items-center gap-2 text-[13px] text-[#687386]"
@@ -532,14 +539,6 @@ const handleApply = async () => {
             </section>
           </aside>
         </div>
-
-        <Link
-          to="/job-list"
-          className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#687386] transition hover:text-[#2954f2]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to all jobs
-        </Link>
       </div>
     </main>
   );

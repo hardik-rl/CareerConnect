@@ -61,3 +61,36 @@ export const createMyCompany = async (
     });
   }
 };
+
+
+export const getMyCompany = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const company = await prisma.company.findUnique({
+      where: {
+        userId: req.user!.userId,
+      },
+    });
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "No company is linked to your employer account.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: company,
+    });
+  } catch (error) {
+    console.error("Get my company error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load company profile",
+    });
+  }
+};

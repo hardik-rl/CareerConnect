@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createMyCompany, getMyCompany } from "../controllers/company.controller.js";
+import { createMyCompany, getCompanies, getCompanyById, getMyCompany } from "../controllers/company.controller.js";
 import {
   authenticate,
   authorize,
@@ -14,6 +14,11 @@ router.get(
   authorize("EMPLOYER"),
   getMyCompany,
 );
+
+
+// Public routes
+router.get("/", getCompanies);
+router.get("/:id", getCompanyById);
 
 router.post(
   "/me",

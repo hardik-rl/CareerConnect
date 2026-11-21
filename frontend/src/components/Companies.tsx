@@ -1,88 +1,78 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
+import api from "../services/api";
 
 type Company = {
-  id: number;
+  id: string;
   name: string;
-  industry: string;
-  description: string;
-  openPositions: number;
-  logoBg: string;
+  description: string | null;
+  location: string | null;
+  logo: string | null;
+  _count: {
+    jobs: number;
+  };
 };
 
-const COMPANIES: Company[] = [
-  {
-    id: 1,
-    name: "NovaLabs",
-    industry: "Technology",
-    description: "Building products and teams that shape the future.",
-    openPositions: 12,
-    logoBg: "bg-[#eef0ff]",
-  },
-  {
-    id: 2,
-    name: "Orbit Systems",
-    industry: "SaaS",
-    description: "Building products and teams that shape the future.",
-    openPositions: 19,
-    logoBg: "bg-[#e9fbf2]",
-  },
-  {
-    id: 3,
-    name: "PixelCraft",
-    industry: "Design",
-    description: "Building products and teams that shape the future.",
-    openPositions: 26,
-    logoBg: "bg-[#fff1e9]",
-  },
-  {
-    id: 4,
-    name: "FinEdge",
-    industry: "Finance",
-    description: "Building products and teams that shape the future.",
-    openPositions: 33,
-    logoBg: "bg-[#eef0ff]",
-  },
-  {
-    id: 5,
-    name: "MedFlow",
-    industry: "Healthcare",
-    description: "Building products and teams that shape the future.",
-    openPositions: 40,
-    logoBg: "bg-[#e9fbf2]",
-  },
-  {
-    id: 6,
-    name: "CloudNest",
-    industry: "Cloud",
-    description: "Building products and teams that shape the future.",
-    openPositions: 47,
-    logoBg: "bg-[#fff1e9]",
-  },
-];
-
-const CATEGORIES = [
-  "Technology",
-  "Finance",
-  "Healthcare",
-  "Design",
-];
+type CompaniesResponse = {
+  success: boolean;
+  message?: string;
+  data: Company[];
+};
 
 const Companies = () => {
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [search, setSearch] = useState("");
-  const [activeCategory, setActiveCategory] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filteredCompanies = COMPANIES.filter((company) => {
-    const matchesSearch =
-      company.name.toLowerCase().includes(search.toLowerCase()) ||
-      company.industry.toLowerCase().includes(search.toLowerCase());
+  useEffect(() => {
+    let isCurrent = true;
 
-    const matchesCategory =
-      !activeCategory ||
-      company.industry.toLowerCase() === activeCategory.toLowerCase();
+    const fetchCompanies = async () => {
+      try {
+        const response = await api.get<CompaniesResponse>("/companies");
 
-    return matchesSearch && matchesCategory;
-  });
+        if (!response.data.success || !Array.isArray(response.data.data)) {
+          throw new Error(response.data.message || "Unable to load companies.");
+        }
+
+        if (isCurrent) {
+          setCompanies(response.data.data);
+        }
+      } catch (requestError: unknown) {
+        if (isCurrent) {
+          setError(
+            isAxiosError<{ message?: string }>(requestError)
+              ? requestError.response?.data?.message || requestError.message
+              : requestError instanceof Error
+                ? requestError.message
+                : "Unable to load companies.",
+          );
+        }
+      } finally {
+        if (isCurrent) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchCompanies();
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  const filteredCompanies = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return companies.filter(
+      (company) =>
+        company.name.toLowerCase().includes(query) ||
+        (company.location ?? "").toLowerCase().includes(query),
+    );
+  }, [companies, search]);
 
   return (
     <main className="min-h-[calc(100vh-76px)] bg-[#f7f8fc]">
@@ -113,7 +103,7 @@ const Companies = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Company name or industry"
+              placeholder="Company name or location"
               className="h-[47px] w-full rounded-[9px] border border-transparent bg-white px-[14px] text-[14px] text-[#1b2434] outline-none placeholder:text-[#68758d] focus:border-[#5b5ce2] sm:w-[500px]"
             />
 
@@ -124,30 +114,6 @@ const Companies = () => {
               Search
             </button>
           </div>
-        </div>
-
-        {/* Categories */}
-        <div className="mt-[27px] flex flex-wrap gap-[21px]">
-          {CATEGORIES.map((category) => {
-            const isActive = activeCategory === category;
-
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() =>
-                  setActiveCategory(isActive ? "" : category)
-                }
-                className={`h-[29px] rounded-full px-[15px] text-[12px] font-semibold transition ${
-                  isActive
-                    ? "bg-[#5b5ce2] text-white"
-                    : "bg-[#eef0ff] text-[#5b5ce2] hover:bg-[#e4e6ff]"
-                }`}
-              >
-                {category}
-              </button>
-            );
-          })}
         </div>
 
         {/* Company Grid */}
@@ -162,9 +128,17 @@ const Companies = () => {
                 {/* Company Header */}
                 <div className="flex items-start">
                   <div
-                    className={`flex h-[53px] w-[53px] shrink-0 items-center justify-center rounded-[13px] ${company.logoBg}`}
+                    className="flex h-[53px] w-[53px] shrink-0 items-center justify-center overflow-hidden rounded-[13px] bg-[#eef0ff] text-[20px] font-semibold text-[#5b5ce2]"
                   >
-                    {/* Empty logo area matching screenshot */}
+                    {company.logo ? (
+                      <img
+                        src={company.logo}
+                        alt={`${company.name} logo`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      company.name.charAt(0)
+                    )}
                   </div>
 
                   <div className="ml-[18px] pt-[5px]">
@@ -173,20 +147,21 @@ const Companies = () => {
                     </h2>
 
                     <p className="mt-[7px] text-[13px] text-[#68758d]">
-                      {company.industry}
+                      {company.location || "Location not specified"}
                     </p>
                   </div>
                 </div>
 
                 {/* Description */}
                 <p className="mt-[28px] max-w-[315px] text-[14px] leading-[18px] text-[#68758d]">
-                  {company.description}
+                  {company.description || "No company description available."}
                 </p>
 
                 {/* Bottom */}
                 <div className="mt-[19px] flex items-center justify-between">
                   <span className="text-[13px] font-semibold text-[#5b5ce2]">
-                    {company.openPositions} open positions
+                    {company._count.jobs} open{" "}
+                    {company._count.jobs === 1 ? "position" : "positions"}
                   </span>
 
                   <span className="mr-[41px] text-[14px] font-semibold text-[#1b2434] transition group-hover:text-[#5b5ce2]">
@@ -199,7 +174,21 @@ const Companies = () => {
         </div>
 
         {/* Empty State */}
-        {filteredCompanies.length === 0 && (
+        {loading && (
+          <div className="mt-8 rounded-[15px] bg-white px-6 py-12 text-center">
+            <p className="text-[15px] text-[#68758d]">Loading companies...</p>
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="mt-8 rounded-[15px] bg-white px-6 py-12 text-center">
+            <p role="alert" className="text-[15px] text-[#68758d]">
+              {error}
+            </p>
+          </div>
+        )}
+
+        {!loading && !error && filteredCompanies.length === 0 && (
           <div className="mt-8 rounded-[15px] bg-white px-6 py-12 text-center">
             <p className="text-[15px] text-[#68758d]">
               No companies found.

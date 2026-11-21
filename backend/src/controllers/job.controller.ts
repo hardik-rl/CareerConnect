@@ -29,7 +29,7 @@ import type { AuthRequest } from "../middleware/auth.middleware.js";
 const createJobInput = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(10000),
-  requirements: z.array(z.string().trim().min(1).max(200)).max(50),
+  requirements: z.array(z.string().trim().min(1).max(500)).max(50),
   location: z.string().trim().min(1).max(200),
   salaryMin: z.number().int().nonnegative().nullable(),
   salaryMax: z.number().int().nonnegative().nullable(),

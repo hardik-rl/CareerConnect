@@ -94,3 +94,109 @@ export const getMyCompany = async (
     });
   }
 };
+
+
+
+// Get all public companies
+export const getCompanies = async (
+  _req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const companies = await prisma.company.findMany({
+      where: {
+        jobs: {
+          some: {
+            isActive: true,
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        website: true,
+        location: true,
+        logo: true,
+        createdAt: true,
+        _count: {
+          select: {
+            jobs: {
+              where: {
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: companies.length,
+      data: companies,
+    });
+  } catch (error) {
+    console.error("Get companies error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch companies",
+    });
+  }
+};
+
+
+// Get public company details with active jobs
+export const getCompanyById = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const company = await prisma.company.findUnique({
+      where: {
+        id: req.params.id,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        website: true,
+        location: true,
+        logo: true,
+        createdAt: true,
+        jobs: {
+          where: {
+            isActive: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: company,
+    });
+  } catch (error) {
+    console.error("Get company details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch company details",
+    });
+  }
+};
+

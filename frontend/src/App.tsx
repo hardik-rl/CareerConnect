@@ -40,6 +40,8 @@ import EmployerApplicationsDetails from "./employer/pages/EmployerApplicationsDe
 import JobSeekerApplicationsDetails from "./jobseeker/pages/JobSeekerApplicationsDetails";
 import { ToastContainer } from "react-toastify";
 
+import EmployerProfilePage  from "./employer/pages/EmployerProfilePage";
+
 function App() {
 
   return (
@@ -86,7 +88,7 @@ function App() {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="profile" element={<Profile />} />
             </Route>
-              <Route path="*" element={<NotFound />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
 
           {/* Job Seeker Role */}
@@ -104,6 +106,7 @@ function App() {
 
           {/* Employer Role */}
           <Route path="/employer" element={<EmployerLayout />}>
+            <Route path="profile" element={<EmployerProfilePage />} />
             <Route path="profile/:id" element={<EmployerProfile />} />
             <Route path="dashboard" element={<EmployerDashboard />} />
             <Route path="applications" element={<EmployerApplications />} />

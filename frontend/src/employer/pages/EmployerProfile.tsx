@@ -239,7 +239,7 @@ const statusColors: Record<ApplicationStatus, string> = {
 
 const EmployerProfile = () => {
   const { id } = useParams<{ id: string }>();
-
+  
   const [application, setApplication] =
     useState<CandidateApplication | null>(null);
   const [loading, setLoading] = useState(true);

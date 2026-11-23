@@ -533,7 +533,7 @@ const visibleJobs = filteredUniqueJobs;
             id="dashboard-title"
             className="text-[22px] font-bold leading-[26px] tracking-[-0.45px] text-[#202938]"
           >
-            Job Seeker Dashboard
+            Dashboard
           </h1>
 
           <p className="mt-[6px] text-[11px] leading-[17px] text-[#828b9b]">

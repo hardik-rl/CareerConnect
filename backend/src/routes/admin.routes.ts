@@ -6,6 +6,7 @@ import {
   getAdminUsers,
   getAdminCompanies,
   getAdminJobs,
+  approveAdminJob,
   getAdminApplications,
   createAdminCompany,
   updateAdminCompany,
@@ -35,6 +36,7 @@ router.put("/companies/:id", updateAdminCompany);
 
 // Jobs management - list
 router.get("/jobs", getAdminJobs);
+router.patch("/jobs/:id/approve", approveAdminJob);
 
 // Applications management - list
 router.get("/applications", getAdminApplications);

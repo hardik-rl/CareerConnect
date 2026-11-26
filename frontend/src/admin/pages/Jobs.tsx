@@ -36,6 +36,8 @@ export default function Jobs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [approvalError, setApprovalError] = useState("");
+  const [approvingJobId, setApprovingJobId] = useState<string | null>(null);
 
   useEffect(() => {
     setHeader("Jobs", "View and manage all job listings");
@@ -123,11 +125,43 @@ export default function Jobs() {
     );
   };
 
-  const handleApprove = (job: Job) => {
-    // Do not pretend to approve a job without a backend endpoint.
-    setNotice(
-      `Approval API is not connected for "${job.title}". Add a backend approval route before enabling this action.`
-    );
+  const handleApprove = async (job: Job) => {
+    if (approvingJobId) return;
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setApprovalError("Please log in as an admin to approve jobs.");
+      return;
+    }
+
+    setApprovingJobId(job.id);
+    setApprovalError("");
+    setNotice("");
+
+    try {
+      const response = await api.patch(
+        `${API_BASE_URL}/admin/jobs/${encodeURIComponent(job.id)}/approve`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const result = response.data;
+
+      setJobs((currentJobs) =>
+        currentJobs.map((currentJob) =>
+          currentJob.id === job.id
+            ? { ...currentJob, isActive: true }
+            : currentJob
+        )
+      );
+      setNotice(`"${job.title}" has been approved and published.`);
+    } catch (err) {
+      setApprovalError(
+        err instanceof Error ? err.message : "Unable to approve this job."
+      );
+    } finally {
+      setApprovingJobId(null);
+    }
   };
 
   return (
@@ -223,6 +257,15 @@ export default function Jobs() {
           </div>
         )}
 
+        {approvalError && (
+          <div
+            role="alert"
+            className="mt-5 break-words rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            {approvalError}
+          </div>
+        )}
+
         {/* Error */}
         {error && (
           <div
@@ -267,6 +310,8 @@ export default function Jobs() {
                   job={job}
                   onView={() => handleView(job)}
                   onApprove={() => handleApprove(job)}
+                  isApproving={approvingJobId === job.id}
+                  approvalDisabled={approvingJobId !== null}
                 />
               ))
             ) : (
@@ -307,9 +352,17 @@ interface JobCardProps {
   job: Job;
   onView: () => void;
   onApprove: () => void;
+  isApproving: boolean;
+  approvalDisabled: boolean;
 }
 
-function JobCard({ job, onView, onApprove }: JobCardProps) {
+function JobCard({
+  job,
+  onView,
+  onApprove,
+  isApproving,
+  approvalDisabled,
+}: JobCardProps) {
   const status: JobStatus = job.isActive ? "Published" : "Inactive";
 
   return (
@@ -341,9 +394,10 @@ function JobCard({ job, onView, onApprove }: JobCardProps) {
             <button
               type="button"
               onClick={onApprove}
-              className="flex h-[42px] items-center justify-center rounded-[8px] bg-[#5B5CE2] px-5 text-sm font-semibold text-white transition hover:bg-[#5051D5]"
+              disabled={approvalDisabled}
+              className="flex h-[42px] items-center justify-center rounded-[8px] bg-[#5B5CE2] px-5 text-sm font-semibold text-white transition hover:bg-[#5051D5] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Approve
+              {isApproving ? "Approving..." : "Approve"}
             </button>
           ) : (
             <button

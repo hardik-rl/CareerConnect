@@ -689,6 +689,50 @@ export const getAdminJobs = async (
   }
 };
 
+export const approveAdminJob = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const job = await prisma.job.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found",
+      });
+    }
+
+    const approvedJob = await prisma.job.update({
+      where: { id: job.id },
+      data: { isActive: true },
+      include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Job approved successfully",
+      data: approvedJob,
+    });
+  } catch (error) {
+    console.error("Admin job approval error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to approve job",
+    });
+  }
+};
+
 // ========================================
 // ADMIN: GET ALL APPLICATIONS
 // ========================================

@@ -358,7 +358,7 @@ const EmployerApplications = () => {
       setNotice("");
 
       await api.patch(`/applications/${application.id}/status`, {
-        status: selectedStatuses,
+        status: newStatus,
       });
 
       setApplications((previous) =>

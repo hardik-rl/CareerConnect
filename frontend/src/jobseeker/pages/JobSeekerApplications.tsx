@@ -283,6 +283,7 @@ type ApiStatus =
   | "PENDING"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED";
 
@@ -291,6 +292,7 @@ type ApplicationStatus =
   | "Applied"
   | "Under Review"
   | "Shortlisted"
+  | "Interview"
   | "Rejected"
   | "Accepted";
 
@@ -328,6 +330,7 @@ const FILTERS = [
   { label: "Pending", value: "Pending" },
   { label: "Under Review", value: "Under Review" },
   { label: "Shortlisted", value: "Shortlisted" },
+  { label: "Interview", value: "Interview" },
   { label: "Rejected", value: "Rejected" },
   { label: "Accepted", value: "Accepted" },
 ] as const;
@@ -338,6 +341,7 @@ const statusLabels: Record<ApiStatus, ApplicationStatus> = {
   PENDING: "Pending",
   REVIEWED: "Under Review",
   SHORTLISTED: "Shortlisted",
+  INTERVIEW: "Interview",
   REJECTED: "Rejected",
   ACCEPTED: "Accepted",
 };
@@ -347,6 +351,7 @@ const statusClasses: Record<ApplicationStatus, string> = {
   Applied: "bg-[#e8f2ff] text-[#3885eb]",
   "Under Review": "bg-[#fff4dc] text-[#ad7414]",
   Shortlisted: "bg-[#f0f0ff] text-[#5c5ce0]",
+  Interview: "bg-[#e5f7ef] text-[#359b70]",
   Rejected: "bg-[#ffebeb] text-[#e03d3d]",
   Accepted: "bg-[#e5f7ed] text-[#14b266]",
 };
@@ -381,6 +386,8 @@ const getNextStep = (status: ApiStatus) => {
       return "Application under review";
     case "SHORTLISTED":
       return "Shortlisted for next stage";
+    case "INTERVIEW":
+      return "You have been invited to interview";
     case "REJECTED":
       return "Application not selected";
     case "ACCEPTED":

@@ -701,10 +701,12 @@ import {
   CheckCircle2,
   AlertCircle,
   CalendarDays,
+  Bookmark,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
+import { toast } from "react-toastify/unstyled";
 
 interface Company {
   id: string;
@@ -725,6 +727,13 @@ interface ApiJob {
   company: Company;
 }
 
+interface ExistingApplication {
+  jobId?: string;
+  job?: {
+    id?: string;
+  };
+}
+
 
 const JobDetails = () => {
   const { id } = useParams();
@@ -736,7 +745,11 @@ const JobDetails = () => {
   const [job, setJob] = useState<ApiJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
+  const [checkingApplication, setCheckingApplication] = useState(false);
   const [isApplied, setIsApplied] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [savingJob, setSavingJob] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
   const [error, setError] = useState("");
   const [applyMessage, setApplyMessage] = useState("");
 
@@ -787,53 +800,128 @@ const JobDetails = () => {
     fetchJobDetails();
   }, [id]);
 
+  useEffect(() => {
+    let cancelled = false;
 
+    if (authLoading) return () => {
+      cancelled = true;
+    };
 
-// ================= CHECK EXISTING APPLICATION =================
+    if (!isAuthenticated || user?.role !== "JOB_SEEKER" || !job?.id) {
+      setIsSaved(false);
+      return () => {
+        cancelled = true;
+      };
+    }
 
-// useEffect(() => {
-//   const checkExistingApplication = async () => {
-//     if (
-//       authLoading ||
-//       !isAuthenticated ||
-//       user?.role !== "JOB_SEEKER" ||
-//       !job?.id
-//     ) {
-//       return;
-//     }
+    const fetchSavedJobs = async () => {
+      try {
+        const response = await api.get<{ data: string[] }>("/saved-jobs");
+        if (!cancelled) {
+          setIsSaved(response.data.data.includes(job.id));
+        }
+      } catch (requestError) {
+        console.error("Failed to load saved jobs:", requestError);
+      }
+    };
 
-//     try {
-//       const response = await api.get(
-//         "/applications/me",
-//         {
-//           headers: {
-//             Authorization: `Bearer ${token}`,
-//           },
-//         }
-//       );
+    void fetchSavedJobs();
 
-//       const applications =
-//         response.data?.data?.applications ||
-//         response.data?.data ||
-//         response.data?.applications ||
-//         [];
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated, job?.id, user?.role]);
 
-//       if (Array.isArray(applications)) {
-//         const alreadyApplied = applications.some(
-//           (application: any) =>
-//             application.jobId === job.id ||
-//             application.job?.id === job.id
-//         );
+  const handleToggleSavedJob = async () => {
+    if (!job || savingJob) return;
 
-//         setIsApplied(alreadyApplied);
-//       }
-//     } catch (error) {
-//       console.error("Check application error:", error);
-//     }
-//   };
+    if (!isAuthenticated) {
+      navigate("/login", { state: { from: location.pathname } });
+      return;
+    }
 
-//   checkExistingApplication();
-// }, [authLoading, isAuthenticated, user?.role, job?.id, token]);
+    if (user?.role !== "JOB_SEEKER") return;
+
+    try {
+      setSavingJob(true);
+      setSaveMessage("");
+
+      if (isSaved) {
+        await api.delete(`/saved-jobs/${job.id}`);
+        setIsSaved(false);
+        toast.success("Job removed from saved jobs.");
+      } else {
+        await api.post(`/saved-jobs/${job.id}`);
+        setIsSaved(true);
+        toast.success("Job saved successfully.");
+      }
+    } catch (requestError) {
+      console.error("Failed to update saved job:", requestError);
+      setSaveMessage("Unable to update saved jobs. Please try again.");
+    } finally {
+      setSavingJob(false);
+    }
+  };
+
+  // ================= CHECK EXISTING APPLICATION =================
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const checkExistingApplication = async () => {
+      if (authLoading) return;
+
+      if (!isAuthenticated || user?.role !== "JOB_SEEKER" || !job?.id || !token) {
+        setIsApplied(false);
+        setCheckingApplication(false);
+        return;
+      }
+
+      setIsApplied(false);
+      setCheckingApplication(true);
+      setApplyMessage("");
+
+      try {
+        const response = await api.get<{ data: ExistingApplication[] }>(
+          "/applications/me",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!cancelled) {
+          const applications = response.data?.data ?? [];
+          setIsApplied(
+            applications.some(
+              (application) =>
+                application.jobId === job.id ||
+                application.job?.id === job.id
+            )
+          );
+        }
+      } catch (error) {
+        console.error("Check application error:", error);
+
+        if (!cancelled) {
+          setApplyMessage(
+            "Unable to verify whether you have already applied. Please try again."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCheckingApplication(false);
+        }
+      }
+    };
+
+    void checkExistingApplication();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated, user?.role, job?.id, token]);
 
 
   // ================= APPLY JOB =================
@@ -1076,25 +1164,44 @@ const JobDetails = () => {
 
           {/* Apply Button */}
 
-          <button
-            type="button"
-            onClick={handleApply}
-            disabled={applying || isApplied || authLoading}
-            className="mt-7 h-[45px] w-full rounded-[10px] bg-[#2f55ed] text-[13px] font-semibold text-white transition hover:bg-[#2448d5] disabled:cursor-not-allowed disabled:bg-gray-400 md:absolute md:right-7 md:top-[76px] md:mt-0 md:w-[164px]"
-          >
-            {applying ? (
-              <span className="flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Applying...
-              </span>
-            ) : isApplied ? (
-              "Already Applied"
-            ) : !isAuthenticated ? (
-              "Login to Apply"
-            ) : (
-              "Apply Now"
+          <div className="mt-7 flex flex-col gap-3 md:absolute md:right-7 md:top-[76px] md:mt-0 md:w-[164px]">
+            <button
+              type="button"
+              onClick={handleApply}
+              disabled={applying || checkingApplication || isApplied || authLoading}
+              className="h-[45px] w-full rounded-[10px] bg-[#2f55ed] text-[13px] font-semibold text-white transition hover:bg-[#2448d5] disabled:cursor-not-allowed disabled:bg-gray-400"
+            >
+              {applying ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Applying...
+                </span>
+              ) : checkingApplication ? (
+                "Checking application..."
+              ) : isApplied ? (
+                "Already Applied"
+              ) : !isAuthenticated ? (
+                "Login to Apply"
+              ) : (
+                "Apply Now"
+              )}
+            </button>
+
+            {(!isAuthenticated || user?.role === "JOB_SEEKER") && (
+              <button
+                type="button"
+                onClick={() => void handleToggleSavedJob()}
+                disabled={savingJob || authLoading}
+                aria-pressed={isSaved}
+                className="inline-flex h-[45px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#dce2eb] bg-white text-[13px] font-semibold text-[#343d4c] transition hover:bg-[#f8f9fb] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Bookmark
+                  className={`h-4 w-4 ${isSaved ? "fill-current text-[#2954f2]" : ""}`}
+                />
+                {savingJob ? "Saving..." : isSaved ? "Saved" : "Save Job"}
+              </button>
             )}
-          </button>
+          </div>
 
           {applyMessage && (
             <div className="mt-5 flex items-start gap-2 text-sm text-[#687386]">
@@ -1102,6 +1209,12 @@ const JobDetails = () => {
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
               ) : (
                 <AlertCircle className="h-5 w-5 shrink-0 text-red-500" />
+              )}
+
+              {saveMessage && (
+                <p role="alert" className="mt-3 text-sm text-red-600">
+                  {saveMessage}
+                </p>
               )}
 
               <p>{applyMessage}</p>

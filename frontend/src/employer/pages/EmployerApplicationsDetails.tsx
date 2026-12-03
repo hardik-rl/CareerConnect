@@ -33,6 +33,7 @@ type ApplicationStatus =
   | "REVIEWED"
   | "REVIEWING"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED"
   | "HIRED";
@@ -107,6 +108,7 @@ const STATUS_OPTIONS: StatusOption[] = [
   { value: "REVIEWED", label: "Reviewed" },
   { value: "REVIEWING", label: "Reviewing" },
   { value: "SHORTLISTED", label: "Shortlisted" },
+  { value: "INTERVIEW", label: "Interview" },
   { value: "REJECTED", label: "Rejected" },
   { value: "ACCEPTED", label: "Accepted / Hired" },
   { value: "HIRED", label: "Hired" },
@@ -117,6 +119,7 @@ const STATUS_STYLES: Record<string, string> = {
   REVIEWED: "bg-blue-50 text-blue-700 ring-blue-200",
   REVIEWING: "bg-blue-50 text-blue-700 ring-blue-200",
   SHORTLISTED: "bg-violet-50 text-violet-700 ring-violet-200",
+  INTERVIEW: "bg-blue-50 text-blue-700 ring-blue-200",
   REJECTED: "bg-red-50 text-red-700 ring-red-200",
   ACCEPTED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   HIRED: "bg-emerald-50 text-emerald-700 ring-emerald-200",

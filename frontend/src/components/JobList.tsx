@@ -138,6 +138,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Heart, ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
+import { toast } from "react-toastify/unstyled";
+import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
 type ApiJob = {
@@ -263,8 +265,10 @@ const matchesSalary = (job: ApiJob, filter: string) => {
 };
 
 const JobList = () => {
+  const { user, isAuthenticated } = useAuth();
   const [jobs, setJobs] = useState<ApiJob[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
+  const [savingJobIds, setSavingJobIds] = useState<string[]>([]);
   const [values, setValues] = useState<FilterValues>(EMPTY_FILTERS);
   const [sortBy, setSortBy] = useState("recent");
   const [loading, setLoading] = useState(true);
@@ -317,6 +321,61 @@ const JobList = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!isAuthenticated || user?.role !== "JOB_SEEKER") {
+      setSaved([]);
+      return;
+    }
+
+    const fetchSavedJobs = async () => {
+      try {
+        const response = await api.get<{
+          success: boolean;
+          data: string[];
+        }>("/saved-jobs");
+        if (!cancelled) {
+          setSaved(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to load saved jobs:", error);
+      }
+    };
+
+    void fetchSavedJobs();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.role]);
+
+  const toggleSavedJob = async (jobId: string) => {
+    if (savingJobIds.includes(jobId)) return;
+
+    if (!isAuthenticated) {
+      toast.error("Sign in to save jobs.");
+      return;
+    }
+    if (user?.role !== "JOB_SEEKER") return;
+
+    try {
+      setSavingJobIds((current) => [...current, jobId]);
+      if (saved.includes(jobId)) {
+        await api.delete(`/saved-jobs/${jobId}`);
+        setSaved((current) => current.filter((id) => id !== jobId));
+      } else {
+        await api.post(`/saved-jobs/${jobId}`);
+        setSaved((current) => [...current, jobId]);
+      }
+    } catch (error) {
+      console.error("Failed to update saved job:", error);
+      toast.error("Unable to update saved jobs. Please try again.");
+    } finally {
+      setSavingJobIds((current) => current.filter((id) => id !== jobId));
+    }
+  };
 
   const filteredJobs = useMemo(() => {
     const result = jobs.filter((job) => {
@@ -499,22 +558,19 @@ const JobList = () => {
                           {job.company.name.charAt(0).toUpperCase()}
                         </Link>
 
+                        {(!isAuthenticated || user?.role === "JOB_SEEKER") && (
                         <button
                           type="button"
                           aria-label={isSaved ? `Unsave ${job.title}` : `Save ${job.title}`}
-                          onClick={() =>
-                            setSaved((current) =>
-                              current.includes(job.id)
-                                ? current.filter((id) => id !== job.id)
-                                : [...current, job.id],
-                            )
-                          }
+                          onClick={() => void toggleSavedJob(job.id)}
+                          disabled={savingJobIds.includes(job.id)}
                           className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
                         >
                           <Heart
                             className={`h-[18px] w-[18px] ${isSaved ? "fill-primary text-primary" : ""}`}
                           />
                         </button>
+                        )}
                       </div>
 
                       <Link to={`/jobs/${job.id}`} className="mt-4 block">

@@ -189,6 +189,7 @@ type ApplicationStatus =
   | "PENDING"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED";
 
@@ -225,6 +226,7 @@ const statusLabels: Record<ApplicationStatus, string> = {
   PENDING: "Applied",
   REVIEWED: "Reviewed",
   SHORTLISTED: "Shortlisted",
+  INTERVIEW: "Interview",
   REJECTED: "Rejected",
   ACCEPTED: "Accepted",
 };
@@ -233,6 +235,7 @@ const statusColors: Record<ApplicationStatus, string> = {
   PENDING: "bg-blue-50 text-blue-700",
   REVIEWED: "bg-purple-50 text-purple-700",
   SHORTLISTED: "bg-emerald-50 text-emerald-700",
+  INTERVIEW: "bg-blue-50 text-blue-700",
   REJECTED: "bg-red-50 text-red-700",
   ACCEPTED: "bg-green-50 text-green-700",
 };
@@ -578,6 +581,15 @@ const EmployerProfile = () => {
                   className="w-full rounded-xl bg-[#10B981] py-3 text-sm font-medium text-white transition hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? "Updating..." : "Shortlist Candidate"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving || application.status === "INTERVIEW"}
+                  onClick={() => void updateStatus("INTERVIEW")}
+                  className="w-full rounded-xl bg-blue-600 py-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving ? "Updating..." : "Send Interview Invite"}
                 </button>
 
                 <button

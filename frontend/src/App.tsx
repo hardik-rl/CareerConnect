@@ -25,6 +25,7 @@ import JobSeekerProfile from "./jobseeker/pages/JobSeekerProfile";
 import JobSeekerDashboard from "./jobseeker/pages/Dashboard";
 import JobSeekerLayout from "./jobseeker/layouts/JobSeekerLayout";
 import JobSeekerApplications from "./jobseeker/pages/JobSeekerApplications";
+import SavedJobs from "./jobseeker/pages/SavedJobs";
 import NotFound from "./pages/NotFound";
 import EmployerDashboard from "./employer/pages/Dashboard";
 import EmployerLayout from "./employer/layouts/EmployerLayout";
@@ -115,6 +116,7 @@ function App() {
             <Route path="/job-seeker/jobs/:id" element={<JobSeekerJobDetails />} />
             <Route path="profile" element={<JobSeekerProfile />} />
             <Route path="applications" element={<JobSeekerApplications />} />
+            <Route path="saved-jobs" element={<SavedJobs />} />
             <Route
               path="applications/:id"
               element={<JobSeekerApplicationsDetails />}

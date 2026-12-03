@@ -268,28 +268,35 @@ type Application = {
   };
 };
 
-const stats = [
-  {
-    label: "Applications",
-    value: "—",
-    change: "Your job applications",
-  },
-  {
-    label: "Saved Jobs",
-    value: "—",
-    change: "Jobs saved",
-  },
-  {
-    label: "Profile Views",
-    value: "—",
-    change: "Profile activity",
-  },
-  {
-    label: "Interview Invites",
-    value: "—",
-    change: "Interview updates",
-  },
-];
+type DashboardStats = {
+  applications: number;
+  savedJobs: number;
+  profileViews: number;
+  interviewInvites: number;
+};
+
+// const stats = [
+//   {
+//     label: "Applications",
+//     value: "—",
+//     change: "Your job applications",
+//   },
+//   {
+//     label: "Saved Jobs",
+//     value: "—",
+//     change: "Jobs saved",
+//   },
+//   {
+//     label: "Profile Views",
+//     value: "—",
+//     change: "Profile activity",
+//   },
+//   {
+//     label: "Interview Invites",
+//     value: "—",
+//     change: "Interview updates",
+//   },
+// ];
 
 function formatSalary(job: Job) {
   const { salaryMin, salaryMax } = job;
@@ -347,6 +354,11 @@ function JobSeekerDashboard() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(
+    null,
+  );
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState("");
   const [activeTab, setActiveTab] = useState<"recommended" | "all">(
     "recommended"
   );
@@ -382,9 +394,12 @@ function JobSeekerDashboard() {
       try {
         setApplicationsLoading(true);
 
-        // Update this endpoint if your backend uses a different route.
         const response = await api.get("/applications/me");
-        const data = response.data?.data;
+        const data =
+          response.data?.data?.applications ??
+          response.data?.data ??
+          response.data?.applications ??
+          [];
 
         if (isMounted) {
           setApplications(Array.isArray(data) ? data : []);
@@ -402,8 +417,43 @@ function JobSeekerDashboard() {
       }
     };
 
+    const fetchDashboardStats = async () => {
+      try {
+        const response = await api.get<{ data: DashboardStats }>(
+          "/applications/dashboard/stats",
+        );
+        const data = response.data?.data;
+
+        if (
+          !data ||
+          !Number.isInteger(data.applications) ||
+          !Number.isInteger(data.savedJobs) ||
+          !Number.isInteger(data.profileViews) ||
+          !Number.isInteger(data.interviewInvites)
+        ) {
+          throw new Error("The dashboard statistics response is invalid.");
+        }
+
+        if (isMounted) {
+          setDashboardStats(data);
+          setStatsError("");
+        }
+      } catch (error) {
+        console.error("Failed to fetch dashboard statistics:", error);
+
+        if (isMounted) {
+          setStatsError("Unable to load dashboard statistics.");
+        }
+      } finally {
+        if (isMounted) {
+          setStatsLoading(false);
+        }
+      }
+    };
+
     fetchJobs();
     fetchApplications();
+    fetchDashboardStats();
 
     return () => {
       isMounted = false;
@@ -524,6 +574,29 @@ const visibleJobs = filteredUniqueJobs;
     [applications]
   );
 
+  const stats = [
+    {
+      label: "Applications",
+      value: statsLoading ? "—" : dashboardStats?.applications ?? "—",
+      change: "Your job applications",
+    },
+    {
+      label: "Saved Jobs",
+      value: statsLoading ? "—" : dashboardStats?.savedJobs ?? "—",
+      change: "Jobs saved",
+    },
+    {
+      label: "Profile Views",
+      value: statsLoading ? "—" : dashboardStats?.profileViews ?? "—",
+      change: "Profile activity",
+    },
+    {
+      label: "Interview Invites",
+      value: statsLoading ? "—" : dashboardStats?.interviewInvites ?? "—",
+      change: "Interview updates",
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-[#f7f8fa] text-[#202938] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]">
       <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-8 sm:px-6 lg:px-8">
@@ -566,6 +639,11 @@ const visibleJobs = filteredUniqueJobs;
             </article>
           ))}
         </section>
+        {statsError && (
+          <p role="alert" className="mt-2 text-xs text-red-600">
+            {statsError}
+          </p>
+        )}
 
         {/* Main dashboard columns */}
         <div className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.55fr_1fr] lg:gap-[21px]">

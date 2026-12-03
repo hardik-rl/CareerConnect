@@ -9,6 +9,7 @@ import applicationRoutes from "./routes/application.routes.js";
 import jobRoutes from "./routes/job.routes.js";
 import companyRoutes from "./routes/company.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import savedJobRoutes from "./routes/savedJob.routes.js";
 
 dotenv.config();
 
@@ -61,6 +62,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/auth", passwordRoutes);
 app.use("/api/applications", applicationRoutes);
+app.use("/api/saved-jobs", savedJobRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/companies", companyRoutes);
 // app.use("/api/applications", applicationRoutes);

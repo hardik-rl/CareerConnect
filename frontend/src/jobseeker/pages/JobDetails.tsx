@@ -61,6 +61,7 @@ const JobSeekerJobDetails = () => {
   const [job, setJob] = useState<ApiJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
+  const [savingJob, setSavingJob] = useState(false);
   const [isApplied, setIsApplied] = useState(false);
   // const [applyMessage, setApplyMessage] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -78,6 +79,7 @@ const JobSeekerJobDetails = () => {
       setLoading(true);
       setLoadError("");
       setJob(null);
+      setIsSaved(false);
       setIsApplied(false);
       // setApplyMessage("");
 
@@ -89,6 +91,20 @@ const JobSeekerJobDetails = () => {
 
         if (!cancelled) {
           setJob(response.data.data);
+        }
+
+        if (isAuthenticated) {
+          try {
+            const savedJobsResponse = await api.get<{
+              success: boolean;
+              data: string[];
+            }>("/saved-jobs");
+            if (!cancelled) {
+              setIsSaved(savedJobsResponse.data.data.includes(id));
+            }
+          } catch (error) {
+            console.error("Failed to load saved jobs:", error);
+          }
         }
       } catch (error) {
         if (!cancelled) {
@@ -108,7 +124,31 @@ const JobSeekerJobDetails = () => {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, isAuthenticated]);
+
+  const handleSaveJob = async () => {
+    if (!job || savingJob) return;
+
+    if (!isAuthenticated) {
+      toast.error("Sign in to save jobs.");
+      return;
+    }
+
+    try {
+      setSavingJob(true);
+      if (isSaved) {
+        await api.delete(`/saved-jobs/${job.id}`);
+        setIsSaved(false);
+      } else {
+        await api.post(`/saved-jobs/${job.id}`);
+        setIsSaved(true);
+      }
+    } catch {
+      toast.error("Unable to update saved jobs. Please try again.");
+    } finally {
+      setSavingJob(false);
+    }
+  };
 
   // const handleApply = async () => {
   //   if (!job || applying || isApplied) return;
@@ -356,14 +396,15 @@ const JobSeekerJobDetails = () => {
               <button
                 type="button"
                 aria-pressed={isSaved}
-                onClick={() => setIsSaved((saved) => !saved)}
+                onClick={() => void handleSaveJob()}
+                disabled={savingJob}
                 className={`inline-flex h-11 items-center cursor-pointer justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2954f2] ${isSaved
                   ? "border-[#cdd8ff] bg-[#f2f5ff] text-[#2954f2]"
                   : "border-[#dce2eb] bg-white text-[#343d4c] hover:bg-[#f8f9fb]"
                   }`}
               >
                 <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
-                {isSaved ? "Saved" : "Save job"}
+                {savingJob ? "Saving..." : isSaved ? "Saved" : "Save job"}
               </button>
             </div>
           </div>

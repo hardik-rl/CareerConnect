@@ -206,6 +206,7 @@ type ApplicationStatus =
   | "PENDING"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED";
 
@@ -232,6 +233,7 @@ type FilterValue =
   | "New"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "ACCEPTED"
   | "REJECTED";
 
@@ -240,6 +242,7 @@ const FILTERS: { label: string; value: FilterValue }[] = [
   { label: "New", value: "New" },
   { label: "Reviewed", value: "REVIEWED" },
   { label: "Shortlisted", value: "SHORTLISTED" },
+  { label: "Interview", value: "INTERVIEW" },
   { label: "Accepted", value: "ACCEPTED" },
   { label: "Rejected", value: "REJECTED" },
 ];
@@ -248,6 +251,7 @@ const STATUS_OPTIONS: { label: string; value: ApplicationStatus }[] = [
   { label: "Pending", value: "PENDING" },
   { label: "Reviewed", value: "REVIEWED" },
   { label: "Shortlisted", value: "SHORTLISTED" },
+  { label: "Interview", value: "INTERVIEW" },
   { label: "Accepted", value: "ACCEPTED" },
   { label: "Rejected", value: "REJECTED" },
 ];
@@ -256,6 +260,7 @@ const statusLabels: Record<ApplicationStatus, string> = {
   PENDING: "Pending",
   REVIEWED: "Reviewed",
   SHORTLISTED: "Shortlisted",
+  INTERVIEW: "Interview",
   REJECTED: "Rejected",
   ACCEPTED: "Accepted",
 };
@@ -264,6 +269,7 @@ const statusClasses: Record<ApplicationStatus, string> = {
   PENDING: "bg-[#e8f2ff] text-[#3885eb]",
   REVIEWED: "bg-[#fff4e5] text-[#d97706]",
   SHORTLISTED: "bg-[#f0f0ff] text-[#5c5ce0]",
+  INTERVIEW: "bg-[#e5f7ef] text-[#359b70]",
   REJECTED: "bg-[#ffebeb] text-[#e03d3d]",
   ACCEPTED: "bg-[#e5f7ed] text-[#14b266]",
 };
@@ -327,6 +333,7 @@ const EmployerApplications = () => {
       SHORTLISTED: applications.filter(
         (item) => item.status === "SHORTLISTED",
       ).length,
+      INTERVIEW: applications.filter((item) => item.status === "INTERVIEW").length,
       ACCEPTED: applications.filter((item) => item.status === "ACCEPTED").length,
       REJECTED: applications.filter((item) => item.status === "REJECTED").length,
     }),

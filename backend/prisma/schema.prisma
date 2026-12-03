@@ -8,17 +8,20 @@ datasource db {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  name                String
-  email               String               @unique
-  password            String
-  role                Role                 @default(JOB_SEEKER)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  applications        Application[]
-  company             Company?
-  profile             Profile?
-  passwordResetTokens PasswordResetToken[]
+  id                   String               @id @default(cuid())
+  name                 String
+  email                String               @unique
+  password             String
+  role                 Role                 @default(JOB_SEEKER)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  applications         Application[]
+  company              Company?
+  profile              Profile?
+  passwordResetTokens  PasswordResetToken[]
+  savedJobs            SavedJob[]
+  profileViewsReceived ProfileView[]        @relation("ProfileViewsReceived")
+  profileViewsMade     ProfileView[]        @relation("ProfileViewsMade")
 
   @@map("users")
 }
@@ -88,6 +91,7 @@ model Job {
   updatedAt       DateTime        @updatedAt
   applications    Application[]
   company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  savedBy         SavedJob[]
 
   @@index([companyId])
   @@index([location])
@@ -110,6 +114,35 @@ model Application {
   @@index([jobId])
   @@index([userId])
   @@map("applications")
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId])
+  @@index([jobId])
+  @@map("saved_jobs")
+}
+
+model ProfileView {
+  id            String   @id @default(cuid())
+  profileUserId String
+  viewerUserId  String
+  createdAt     DateTime @default(now())
+
+  profileUser User @relation("ProfileViewsReceived", fields: [profileUserId], references: [id], onDelete: Cascade)
+  viewerUser  User @relation("ProfileViewsMade", fields: [viewerUserId], references: [id], onDelete: Cascade)
+
+  @@index([profileUserId])
+  @@index([viewerUserId])
+  @@map("profile_views")
 }
 
 enum Role {
@@ -138,6 +171,7 @@ enum ApplicationStatus {
   PENDING
   REVIEWED
   SHORTLISTED
+  INTERVIEW
   REJECTED
   ACCEPTED
 }

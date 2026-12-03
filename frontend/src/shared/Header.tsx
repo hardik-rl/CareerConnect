@@ -211,6 +211,14 @@ function Header() {
 
                       Applications
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/job-seeker/saved-jobs")}
+                      className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-[14px] text-[#374151] transition hover:bg-[#f5f7fa]"
+                    >
+                      <IdCard />
+                      Saved Jobs
+                    </button>
                   </>
                 )}
 
@@ -419,6 +427,13 @@ function Header() {
                         className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
                       >
                         Applications
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate("/job-seeker/saved-jobs")}
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        Saved Jobs
                       </button>
                     </>
                   )}

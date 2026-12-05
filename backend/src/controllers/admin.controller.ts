@@ -416,6 +416,7 @@
 
 
 import type { Request, Response } from "express";
+import type { AuthRequest } from "../middleware/auth.middleware.js";
 import prisma from "../lib/prisma.js";
 
 // ========================================
@@ -592,7 +593,14 @@ export const getAdminUsers = async (
         name: true,
         email: true,
         role: true,
+        isActive: true,
         createdAt: true,
+        company: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
@@ -630,6 +638,13 @@ export const getAdminCompanies = async (
         location: true,
         createdAt: true,
         userId: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
         _count: {
           select: {
             jobs: true,
@@ -829,6 +844,7 @@ export const createAdminCompany = async (
       select: {
         id: true,
         role: true,
+        isActive: true,
       },
     });
 
@@ -844,6 +860,13 @@ export const createAdminCompany = async (
       return res.status(400).json({
         success: false,
         message: "Selected user is not an employer.",
+      });
+    }
+
+    if (!employer.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "A company cannot be created for a deactivated employer.",
       });
     }
 
@@ -937,6 +960,180 @@ export const createAdminCompany = async (
     return res.status(500).json({
       success: false,
       message: "Unable to create company.",
+    });
+  }
+};
+
+// ========================================
+// ADMIN: ASSIGN COMPANY TO EMPLOYER
+// ========================================
+
+export const assignAdminCompanyToUser = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const { id: userId } = req.params;
+    const { companyId } = req.body;
+
+    if (typeof companyId !== "string" || !companyId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a company.",
+      });
+    }
+
+    const employer = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        company: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!employer) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (employer.role !== "EMPLOYER") {
+      return res.status(400).json({
+        success: false,
+        message: "Companies can only be assigned to employer accounts.",
+      });
+    }
+
+    if (employer.company && employer.company.id !== companyId) {
+      return res.status(409).json({
+        success: false,
+        message: `This employer already has ${employer.company.name} assigned.`,
+      });
+    }
+
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found.",
+      });
+    }
+
+    const assignedCompany = await prisma.company.update({
+      where: { id: company.id },
+      data: { userId: employer.id },
+      select: {
+        id: true,
+        name: true,
+        userId: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Company assigned successfully.",
+      data: assignedCompany,
+    });
+  } catch (error: any) {
+    console.error("Assign admin company error:", error);
+
+    if (error?.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "This employer already has a company assigned.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to assign company.",
+    });
+  }
+};
+
+export const setAdminUserActiveStatus = async (
+  req: AuthRequest,
+  res: Response
+) => {
+  try {
+    const { id } = req.params;
+    const { isActive } = req.body;
+
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid account status is required.",
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true, isActive: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (!isActive && req.user?.userId === user.id) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot deactivate your own admin account.",
+      });
+    }
+
+    if (!isActive && user.role === "ADMIN" && user.isActive) {
+      const activeAdmins = await prisma.user.count({
+        where: { role: "ADMIN", isActive: true },
+      });
+
+      if (activeAdmins <= 1) {
+        return res.status(409).json({
+          success: false,
+          message: "The last active admin account cannot be deactivated.",
+        });
+      }
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id },
+      data: { isActive },
+      select: {
+        id: true,
+        isActive: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: isActive
+        ? "User account reactivated successfully."
+        : "User account deactivated successfully.",
+      data: updatedUser,
+    });
+  } catch (error) {
+    console.error("Update admin user status error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update user account status.",
     });
   }
 };

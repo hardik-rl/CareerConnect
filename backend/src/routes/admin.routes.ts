@@ -5,6 +5,8 @@ import {
   getAdminDashboard,
   getAdminUsers,
   getAdminCompanies,
+  assignAdminCompanyToUser,
+  setAdminUserActiveStatus,
   getAdminJobs,
   approveAdminJob,
   getAdminApplications,
@@ -27,6 +29,8 @@ router.get("/dashboard", getAdminDashboard);
 
 // Users management - list
 router.get("/users", getAdminUsers);
+router.patch("/users/:id/company", assignAdminCompanyToUser);
+router.patch("/users/:id/status", setAdminUserActiveStatus);
 
 // Companies management - list
 router.get("/companies", getAdminCompanies);

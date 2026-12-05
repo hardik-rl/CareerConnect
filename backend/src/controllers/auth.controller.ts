@@ -100,6 +100,13 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been deactivated. Contact an administrator.",
+      });
+    }
+
     // JWT secret
     const jwtSecret = process.env.JWT_SECRET;
 

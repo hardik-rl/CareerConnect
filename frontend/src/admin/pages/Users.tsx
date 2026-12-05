@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import { useHeader } from "../context/HeaderContext";
 import api from "../../services/api";
 
@@ -9,7 +10,23 @@ interface User {
   name: string;
   email: string;
   role: ApiRole;
+  isActive: boolean;
   createdAt: string;
+  company: {
+    id: string;
+    name: string;
+  } | null;
+}
+
+interface Company {
+  id: string;
+  name: string;
+  userId: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
 }
 
 interface UsersResponse {
@@ -17,6 +34,12 @@ interface UsersResponse {
   message?: string;
   count?: number;
   data: User[];
+}
+
+interface CompaniesResponse {
+  success: boolean;
+  message?: string;
+  data: Company[];
 }
 
 type RoleFilter = "All" | ApiRole;
@@ -56,6 +79,14 @@ export default function Users() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [selectedEmployer, setSelectedEmployer] = useState<User | null>(null);
+  const [selectedCompanyId, setSelectedCompanyId] = useState("");
+  const [savingAssignment, setSavingAssignment] = useState(false);
+  const [pendingDeactivation, setPendingDeactivation] = useState<User | null>(
+    null
+  );
+  const [savingStatus, setSavingStatus] = useState(false);
 
   useEffect(() => {
     setHeader("Users", "Manage candidates, employers and administrators");
@@ -72,20 +103,29 @@ export default function Users() {
         throw new Error("Please log in again to manage users.");
       }
 
-      const response = await api.get<UsersResponse>("/admin/users", {
+      const config = {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-      });
+      };
+      const [usersResponse, companiesResponse] = await Promise.all([
+        api.get<UsersResponse>("/admin/users", config),
+        api.get<CompaniesResponse>("/admin/companies", config),
+      ]);
 
-      const result = response.data;
+      const result = usersResponse.data;
+      const companyResult = companiesResponse.data;
 
       if (!result.success) {
         throw new Error(result.message || "Unable to fetch users.");
       }
+      if (!companyResult.success) {
+        throw new Error(companyResult.message || "Unable to fetch companies.");
+      }
 
       setUsers(Array.isArray(result.data) ? result.data : []);
+      setCompanies(Array.isArray(companyResult.data) ? companyResult.data : []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong."
@@ -113,6 +153,109 @@ export default function Users() {
       return matchesSearch && matchesRole;
     });
   }, [users, search, roleFilter]);
+
+  const openCompanyAssignment = (user: User) => {
+    setSelectedEmployer(user);
+    setSelectedCompanyId(user.company?.id ?? "");
+  };
+
+  const handleAssignCompany = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (!selectedEmployer || !selectedCompanyId) return;
+
+    const company = companies.find(
+      (item) => item.id === selectedCompanyId
+    );
+    if (!company) {
+      setError("Selected company could not be found. Refresh and try again.");
+      return;
+    }
+
+    if (
+      company.userId !== selectedEmployer.id &&
+      company.userId &&
+      !window.confirm(
+        `${company.name} is currently assigned to ${company.user.name} (${company.user.email}). Reassign it to ${selectedEmployer.name}?`
+      )
+    ) {
+      return;
+    }
+
+    setSavingAssignment(true);
+    setError("");
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        throw new Error("Please log in again to manage users.");
+      }
+
+      const response = await api.patch(
+        `/admin/users/${selectedEmployer.id}/company`,
+        { companyId: selectedCompanyId },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Unable to assign company.");
+      }
+
+      setSelectedEmployer(null);
+      setSelectedCompanyId("");
+      await fetchUsers();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to assign company."
+      );
+    } finally {
+      setSavingAssignment(false);
+    }
+  };
+
+  const updateUserStatus = async (user: User, isActive: boolean) => {
+    setSavingStatus(true);
+    setError("");
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        throw new Error("Please log in again to manage users.");
+      }
+
+      const response = await api.patch(
+        `/admin/users/${user.id}/status`,
+        { isActive },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (!response.data.success) {
+        throw new Error(
+          response.data.message || "Unable to update user status."
+        );
+      }
+
+      setPendingDeactivation(null);
+      setSelectedUser(null);
+      await fetchUsers();
+    } catch (err) {
+      if (axios.isAxiosError<{ message?: string }>(err)) {
+        setError(
+          err.response?.status === 404
+            ? "The account status API route was not found. Restart or redeploy the backend, then try again."
+            : err.response?.data?.message || err.message
+        );
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Unable to update user status."
+        );
+      }
+    } finally {
+      setSavingStatus(false);
+    }
+  };
 
   return (
     <main className="min-h-[calc(100vh-78px)] bg-[#f9fafc]">
@@ -248,10 +391,22 @@ export default function Users() {
                 className="relative border-b border-[#E1E5EC] last:border-b-0"
               >
                 {/* Desktop row */}
-                <div className="hidden min-h-[78px] grid-cols-[2fr_1.2fr_1.5fr_1.2fr_0.6fr] items-center px-[6px] md:grid">
+                <div className="hidden min-h-[78px] grid-cols-[2fr_1.2fr_1.5fr_1.2fr_1fr] items-center px-[6px] md:grid">
                   <div className="min-w-0 pr-3">
                     <p className="truncate text-[14px] font-semibold text-[#1D293D]">
                       {user.name}
+                    </p>
+                    {user.company && (
+                      <p className="mt-1 truncate text-xs text-[#66758F]">
+                        {user.company.name}
+                      </p>
+                    )}
+                    <p
+                      className={`mt-1 text-xs font-medium ${
+                        user.isActive ? "text-emerald-700" : "text-red-600"
+                      }`}
+                    >
+                      {user.isActive ? "Active" : "Deactivated"}
                     </p>
                   </div>
 
@@ -270,11 +425,20 @@ export default function Users() {
                   <ActionButton
                     user={user}
                     selected={selectedUser === user.id}
-                    onClick={() =>
+                    onToggle={() =>
                       setSelectedUser((current) =>
                         current === user.id ? null : user.id
                       )
                     }
+                    onAssignCompany={() => {
+                      setSelectedUser(null);
+                      openCompanyAssignment(user);
+                    }}
+                    onDeactivate={() => {
+                      setSelectedUser(null);
+                      setPendingDeactivation(user);
+                    }}
+                    onReactivate={() => void updateUserStatus(user, true)}
                   />
                 </div>
 
@@ -293,6 +457,19 @@ export default function Users() {
                       <RoleBadge role={user.role} />
                     </div>
 
+                    {user.company && (
+                      <p className="mt-2 text-[12px] text-[#66758F]">
+                        Company: {user.company.name}
+                      </p>
+                    )}
+                    <p
+                      className={`mt-2 text-[12px] font-medium ${
+                        user.isActive ? "text-emerald-700" : "text-red-600"
+                      }`}
+                    >
+                      {user.isActive ? "Active" : "Deactivated"}
+                    </p>
+
                     <p className="mt-2 text-[12px] text-[#66758F]">
                       Joined {formatDate(user.createdAt)}
                     </p>
@@ -301,11 +478,20 @@ export default function Users() {
                   <ActionButton
                     user={user}
                     selected={selectedUser === user.id}
-                    onClick={() =>
+                    onToggle={() =>
                       setSelectedUser((current) =>
                         current === user.id ? null : user.id
                       )
                     }
+                    onAssignCompany={() => {
+                      setSelectedUser(null);
+                      openCompanyAssignment(user);
+                    }}
+                    onDeactivate={() => {
+                      setSelectedUser(null);
+                      setPendingDeactivation(user);
+                    }}
+                    onReactivate={() => void updateUserStatus(user, true)}
                   />
                 </div>
               </div>
@@ -317,6 +503,161 @@ export default function Users() {
           )}
         </div>
       </section>
+
+      {selectedEmployer && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingAssignment) {
+              setSelectedEmployer(null);
+            }
+          }}
+        >
+          <form
+            onSubmit={handleAssignCompany}
+            className="w-full max-w-[480px] rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h2 className="text-xl font-semibold text-[#182336]">
+              Assign company
+            </h2>
+            <p className="mt-2 text-sm text-[#66758F]">
+              Select a company for {selectedEmployer.name}.
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {error}
+              </p>
+            )}
+
+            {selectedEmployer.company &&
+              selectedEmployer.company.id !== selectedCompanyId && (
+                <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                  This employer already has {selectedEmployer.company.name}.
+                  Assign that company to another employer before choosing a
+                  different one.
+                </p>
+              )}
+
+            <label
+              htmlFor="company-assignment"
+              className="mt-5 block text-sm font-medium text-[#26334A]"
+            >
+              Company
+            </label>
+            <select
+              id="company-assignment"
+              value={selectedCompanyId}
+              onChange={(event) => setSelectedCompanyId(event.target.value)}
+              className="mt-2 h-11 w-full rounded-lg border border-[#E1E5EC] bg-white px-3 text-sm text-[#26334A] outline-none focus:border-[#5B5CE2]"
+              required
+            >
+              <option value="">Select a company</option>
+              {companies.map((company) => (
+                <option
+                  key={company.id}
+                  value={company.id}
+                  disabled={
+                    Boolean(selectedEmployer.company) &&
+                    selectedEmployer.company?.id !== company.id
+                  }
+                >
+                  {company.name}
+                  {company.userId !== selectedEmployer.id
+                    ? ` — assigned to ${company.user.name}`
+                    : ""}
+                </option>
+              ))}
+            </select>
+
+            {companies.length === 0 && (
+              <p className="mt-2 text-sm text-amber-700">
+                No companies are available. Create a company first from the
+                Companies page.
+              </p>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={savingAssignment}
+                onClick={() => setSelectedEmployer(null)}
+                className="rounded-lg border border-[#E1E5EC] px-4 py-2 text-sm font-semibold text-[#66758F] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  savingAssignment ||
+                  !selectedCompanyId ||
+                  (Boolean(selectedEmployer.company) &&
+                    selectedEmployer.company.id !== selectedCompanyId)
+                }
+                className="rounded-lg bg-[#5C5BE2] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingAssignment ? "Assigning..." : "Assign company"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {pendingDeactivation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="deactivate-user-title"
+            className="w-full max-w-[440px] rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="deactivate-user-title"
+              className="text-xl font-semibold text-[#182336]"
+            >
+              Deactivate user?
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-[#66758F]">
+              This will deactivate {pendingDeactivation.name} and prevent
+              sign-in. Their company and other data will be kept. You can
+              reactivate this account later.
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {error}
+              </p>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={savingStatus}
+                onClick={() => setPendingDeactivation(null)}
+                className="rounded-lg border border-[#E1E5EC] px-4 py-2 text-sm font-semibold text-[#66758F] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingStatus}
+                onClick={() =>
+                  void updateUserStatus(pendingDeactivation, false)
+                }
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingStatus ? "Deactivating..." : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -340,11 +681,17 @@ function RoleBadge({ role }: { role: ApiRole }) {
 function ActionButton({
   user,
   selected,
-  onClick,
+  onToggle,
+  onAssignCompany,
+  onDeactivate,
+  onReactivate,
 }: {
   user: User;
   selected: boolean;
-  onClick: () => void;
+  onToggle: () => void;
+  onAssignCompany: () => void;
+  onDeactivate: () => void;
+  onReactivate: () => void;
 }) {
   return (
     <div className="relative flex justify-start">
@@ -352,7 +699,7 @@ function ActionButton({
         type="button"
         aria-label={`Actions for ${user.name}`}
         aria-expanded={selected}
-        onClick={onClick}
+        onClick={onToggle}
         className="flex h-8 w-8 items-center justify-center rounded-md text-[#172238] transition hover:bg-[#F4F5F8]"
       >
         <span className="flex items-center gap-[3px]">
@@ -363,19 +710,45 @@ function ActionButton({
       </button>
 
       {selected && (
-        <div className="absolute right-0 top-9 z-30 w-[220px] rounded-xl bg-white p-4 shadow-[0_10px_35px_rgba(20,30,50,0.12)] ring-1 ring-[#E5E8EF]">
-          <p className="text-sm font-semibold text-[#1D293D]">
-            {user.name}
-          </p>
-          <p className="mt-1 break-all text-xs text-[#71809A]">
-            {user.email}
-          </p>
-          <p className="mt-3 text-xs text-[#66758F]">
-            Role: {formatRole(user.role)}
-          </p>
-          <p className="mt-1 text-xs text-[#66758F]">
-            Joined: {formatDate(user.createdAt)}
-          </p>
+        <div
+          role="menu"
+          className="absolute right-0 top-9 z-30 w-[200px] rounded-xl bg-white p-2 shadow-[0_10px_35px_rgba(20,30,50,0.12)] ring-1 ring-[#E5E8EF]"
+        >
+          {user.role === "EMPLOYER" && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={Boolean(user.company)}
+              onClick={onAssignCompany}
+              title={
+                user.company
+                  ? "This employer already has a company"
+                  : undefined
+              }
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#26334A] hover:bg-[#F4F5F8] disabled:cursor-not-allowed disabled:text-[#A0A8B5] disabled:hover:bg-white"
+            >
+              Assign company
+            </button>
+          )}
+          {user.isActive ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onDeactivate}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            >
+              DeActivate
+            </button>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onReactivate}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#008B57] hover:bg-[#E8F8EF]"
+            >
+              Activate
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import prisma from "../lib/prisma.js";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -9,11 +10,13 @@ export interface AuthRequest extends Request {
   };
 }
 
-export const authenticate = (
+export const authenticate = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
+  let decoded: AuthRequest["user"];
+
   try {
     const authHeader = req.headers.authorization;
 
@@ -35,15 +38,41 @@ export const authenticate = (
       });
     }
 
-    const decoded = jwt.verify(token, jwtSecret) as AuthRequest["user"];
-
-    req.user = decoded;
-
-    next();
+    decoded = jwt.verify(token, jwtSecret) as AuthRequest["user"];
   } catch (error) {
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",
+    });
+  }
+
+  if (!decoded?.userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: "This account is deactivated or no longer exists.",
+      });
+    }
+
+    req.user = decoded;
+    next();
+  } catch (error) {
+    console.error("Authentication user lookup error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to authenticate user.",
     });
   }
 };

@@ -22,6 +22,7 @@ interface Employer {
   name: string;
   email: string;
   role: string;
+  isActive: boolean;
 }
 
 interface CompaniesResponse {
@@ -145,7 +146,7 @@ export default function Companies() {
 
       if (response.data.success) {
         const employerUsers = response.data.data.filter(
-          (user) => user.role === "EMPLOYER"
+          (user) => user.role === "EMPLOYER" && user.isActive
         );
 
         setEmployers(employerUsers);

@@ -21,12 +21,12 @@ interface User {
 interface Company {
   id: string;
   name: string;
-  userId: string;
+  userId: string | null;
   user: {
     id: string;
     name: string;
     email: string;
-  };
+  } | null;
 }
 
 interface UsersResponse {
@@ -177,6 +177,7 @@ export default function Users() {
     if (
       company.userId !== selectedEmployer.id &&
       company.userId &&
+      company.user &&
       !window.confirm(
         `${company.name} is currently assigned to ${company.user.name} (${company.user.email}). Reassign it to ${selectedEmployer.name}?`
       )
@@ -567,7 +568,7 @@ export default function Users() {
                 >
                   {company.name}
                   {company.userId !== selectedEmployer.id
-                    ? ` — assigned to ${company.user.name}`
+                    ? ` — assigned to ${company.user?.name ?? "another employer"}`
                     : ""}
                 </option>
               ))}
@@ -595,7 +596,7 @@ export default function Users() {
                   savingAssignment ||
                   !selectedCompanyId ||
                   (Boolean(selectedEmployer.company) &&
-                    selectedEmployer.company.id !== selectedCompanyId)
+                    selectedEmployer.company?.id !== selectedCompanyId)
                 }
                 className="rounded-lg bg-[#5C5BE2] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >

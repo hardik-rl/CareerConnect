@@ -79,6 +79,13 @@ export const createJob = async (
       });
     }
 
+    if (!company.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your company is inactive. Contact an administrator to reactivate it.",
+      });
+    }
+
     const job = await prisma.job.create({
       data: {
         ...parsed.data,
@@ -114,6 +121,9 @@ export const getJobs = async (_req: AuthRequest, res: Response) => {
     const jobs = await prisma.job.findMany({
       where: {
         isActive: true,
+        company: {
+          isActive: true,
+        },
       },
       include: {
         company: {
@@ -147,8 +157,12 @@ export const getJobById = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
 
-    const job = await prisma.job.findUnique({
-      where: { id },
+    const job = await prisma.job.findFirst({
+      where: {
+        id,
+        isActive: true,
+        company: { isActive: true },
+      },
       include: {
         company: {
           select: {
@@ -335,6 +349,13 @@ export const updateJob = async (
       return res.status(404).json({
         success: false,
         message: "Company profile not found",
+      });
+    }
+
+    if (!company.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your company is inactive. Contact an administrator to reactivate it.",
       });
     }
 

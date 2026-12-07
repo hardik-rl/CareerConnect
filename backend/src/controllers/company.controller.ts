@@ -105,6 +105,7 @@ export const getCompanies = async (
   try {
     const companies = await prisma.company.findMany({
       where: {
+        isActive: true,
         jobs: {
           some: {
             isActive: true,
@@ -159,6 +160,7 @@ export const getCompanyById = async (
     const company = await prisma.company.findUnique({
       where: {
         id: req.params.id,
+        isActive: true,
       },
       select: {
         id: true,

@@ -94,6 +94,11 @@ export const applyForJob = async (
       where: {
         id: jobId,
       },
+      include: {
+        company: {
+          select: { isActive: true },
+        },
+      },
     });
 
     if (!job) {
@@ -107,6 +112,13 @@ export const applyForJob = async (
       return res.status(400).json({
         success: false,
         message: "This job is no longer active",
+      });
+    }
+
+    if (!job.company.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "This company's account is inactive",
       });
     }
 

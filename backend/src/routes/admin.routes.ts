@@ -12,6 +12,8 @@ import {
   getAdminApplications,
   createAdminCompany,
   updateAdminCompany,
+  assignAdminCompanyEmployer,
+  setAdminCompanyActiveStatus,
 } from "../controllers/admin.controller.js";
 
 import {
@@ -37,6 +39,8 @@ router.get("/companies", getAdminCompanies);
 router.post("/companies", createAdminCompany);
 
 router.put("/companies/:id", updateAdminCompany);
+router.patch("/companies/:id/employer", assignAdminCompanyEmployer);
+router.patch("/companies/:id/status", setAdminCompanyActiveStatus);
 
 // Jobs management - list
 router.get("/jobs", getAdminJobs);

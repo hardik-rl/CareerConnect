@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHeader } from "../context/HeaderContext";
 import api from "../../services/api";
 import { toast } from "react-toastify";
-import { Pencil } from "lucide-react";
+import { Eye, Pencil, Power, UserRoundPlus } from "lucide-react";
 
 interface Company {
   id: string;
@@ -10,8 +10,12 @@ interface Company {
   description?: string | null;
   website?: string | null;
   location?: string | null;
+  logo?: string | null;
   createdAt: string;
-  userId: string;
+  userId: string | null;
+  isActive: boolean;
+  user: Employer | null;
+  jobs: CompanyJob[];
   _count?: {
     jobs: number;
   };
@@ -23,6 +27,14 @@ interface Employer {
   email: string;
   role: string;
   isActive: boolean;
+}
+
+interface CompanyJob {
+  id: string;
+  title: string;
+  location: string;
+  isActive: boolean;
+  createdAt: string;
 }
 
 interface CompaniesResponse {
@@ -58,11 +70,13 @@ export default function Companies() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  const [selectedCompany, setSelectedCompany] =
-    useState<string | null>(null);
+  const [savingAssignment, setSavingAssignment] = useState(false);
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
 
   const [showModal, setShowModal] = useState(false);
+  const [companyToAssign, setCompanyToAssign] = useState<Company | null>(null);
+  const [selectedEmployerId, setSelectedEmployerId] = useState("");
+  const [viewingCompany, setViewingCompany] = useState<Company | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -141,18 +155,25 @@ export default function Companies() {
 
   const fetchEmployers = useCallback(async () => {
     try {
-      const response =
-        await api.get<EmployersResponse>("/admin/users");
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("Please log in again.");
 
-      if (response.data.success) {
-        const employerUsers = response.data.data.filter(
-          (user) => user.role === "EMPLOYER" && user.isActive
-        );
+      const response = await api.get<EmployersResponse>("/admin/users", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-        setEmployers(employerUsers);
+      if (!response.data.success) {
+        throw new Error("Unable to fetch employer accounts.");
       }
+
+      const employerUsers = response.data.data.filter(
+        (user) => user.role === "EMPLOYER" && user.isActive
+      );
+      setEmployers(employerUsers);
     } catch (err) {
-      console.error("Employer fetch error:", err);
+      toast.error(
+        err instanceof Error ? err.message : "Unable to load employers."
+      );
     }
   }, []);
 
@@ -225,11 +246,86 @@ export default function Companies() {
       description: company.description || "",
       website: company.website || "",
       location: company.location || "",
-      userId: company.userId,
+      userId: company.userId || "",
     });
 
-    setSelectedCompany(null);
     setShowModal(true);
+  };
+
+  const handleOpenAssignment = (company: Company) => {
+    setCompanyToAssign(company);
+    setSelectedEmployerId("");
+    if (employers.length === 0) void fetchEmployers();
+  };
+
+  const handleAssignEmployer = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!companyToAssign || !selectedEmployerId) return;
+
+    try {
+      setSavingAssignment(true);
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("Please log in again.");
+
+      const response = await api.patch(
+        `/admin/companies/${companyToAssign.id}/employer`,
+        { employerId: selectedEmployerId },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Unable to assign employer.");
+      }
+
+      toast.success(response.data.message || "Employer assigned successfully.");
+      setCompanyToAssign(null);
+      setSelectedEmployerId("");
+      await fetchCompanies();
+    } catch (err: any) {
+      toast.error(
+        err.response?.data?.message || err.message || "Unable to assign employer."
+      );
+    } finally {
+      setSavingAssignment(false);
+    }
+  };
+
+  const handleCompanyStatus = async (company: Company) => {
+    const isActive = !company.isActive;
+    if (
+      !isActive &&
+      !window.confirm(`Deactivate ${company.name}? Its jobs will no longer appear publicly.`)
+    ) {
+      return;
+    }
+
+    try {
+      setSavingStatusId(company.id);
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("Please log in again.");
+
+      const response = await api.patch(
+        `/admin/companies/${company.id}/status`,
+        { isActive },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Unable to update company status.");
+      }
+
+      toast.success(response.data.message || "Company status updated.");
+      await fetchCompanies();
+    } catch (err: any) {
+      toast.error(
+        err.response?.data?.message ||
+          (err.response?.status === 404
+            ? "Company status route not found. Restart or redeploy the backend, then try again."
+            : err.message || "Unable to update company status.")
+      );
+    } finally {
+      setSavingStatusId(null);
+    }
   };
 
   // ========================================
@@ -243,11 +339,6 @@ export default function Companies() {
 
     if (!form.name.trim()) {
       toast.error("Company name is required.");
-      return;
-    }
-
-    if (!editingCompany && !form.userId) {
-      toast.error("Please select an employer.");
       return;
     }
 
@@ -380,8 +471,8 @@ export default function Companies() {
 
         <div className="overflow-visible rounded-[16px] bg-white px-[22px] py-[18px] shadow-sm ring-1 ring-[#EEF0F5]">
 
-          <div className="hidden grid-cols-[2fr_1.3fr_0.7fr_1.2fr_0.6fr] items-center border-b border-[#E1E5EC] px-[6px] pb-[15px] md:grid">
-            {["Company", "Location", "Jobs", "Joined", "Actions"].map(
+          <div className="hidden grid-cols-[1.7fr_1.4fr_1.1fr_0.5fr_0.8fr_0.8fr_1.4fr] items-center border-b border-[#E1E5EC] px-[6px] pb-[15px] md:grid">
+            {["Company", "Employer", "Location", "Jobs", "Status", "Joined", "Actions"].map(
               (heading) => (
                 <div
                   key={heading}
@@ -405,7 +496,7 @@ export default function Companies() {
               >
                 {/* DESKTOP ROW */}
 
-                <div className="hidden min-h-[82px] grid-cols-[2fr_1.3fr_0.7fr_1.2fr_0.6fr] items-center px-[6px] md:grid">
+                <div className="hidden min-h-[82px] grid-cols-[1.7fr_1.4fr_1.1fr_0.5fr_0.8fr_0.8fr_1.4fr] items-center px-[6px] md:grid">
 
                   <div className="flex min-w-0 items-center gap-[14px] pr-3">
                     <CompanyLogo name={company.name} />
@@ -423,6 +514,17 @@ export default function Companies() {
                     </div>
                   </div>
 
+                  <div className="min-w-0 pr-2 text-[12px] text-[#66758F]">
+                    {company.user ? (
+                      <>
+                        <p className="truncate font-medium text-[#26334A]">{company.user.name}</p>
+                        <p className="truncate">{company.user.email}</p>
+                      </>
+                    ) : (
+                      <span className="text-amber-700">Unassigned</span>
+                    )}
+                  </div>
+
                   <div className="truncate pr-2 text-[13px] text-[#66758F]">
                     {company.location || "Not specified"}
                   </div>
@@ -431,22 +533,32 @@ export default function Companies() {
                     {company._count?.jobs ?? 0}
                   </div>
 
+                  <CompanyStatus isActive={company.isActive} />
+
                   <div className="text-[13px] text-[#66758F]">
                     {formatDate(company.createdAt)}
                   </div>
 
-                  <ActionButton
-                    company={company}
-                    onEdit={handleEditCompany}
-                    selected={selectedCompany === company.id}
-                    onClick={() =>
-                      setSelectedCompany((current) =>
-                        current === company.id
-                          ? null
-                          : company.id
-                      )
-                    }
-                  />
+                  <div className="flex items-center gap-1">
+                    <ActionButton label={`View ${company.name}`} onClick={() => setViewingCompany(company)}>
+                      <Eye size={16} />
+                    </ActionButton>
+                    {!company.userId && (
+                      <ActionButton label={`Assign employer to ${company.name}`} onClick={() => handleOpenAssignment(company)}>
+                        <UserRoundPlus size={16} />
+                      </ActionButton>
+                    )}
+                    <ActionButton label={`Edit ${company.name}`} onClick={() => handleEditCompany(company)}>
+                      <Pencil size={16} />
+                    </ActionButton>
+                    <ActionButton
+                      label={`${company.isActive ? "Deactivate" : "Activate"} ${company.name}`}
+                      onClick={() => void handleCompanyStatus(company)}
+                      disabled={savingStatusId === company.id}
+                    >
+                      <Power size={16} />
+                    </ActionButton>
+                  </div>
                 </div>
 
                 {/* MOBILE ROW */}
@@ -468,21 +580,33 @@ export default function Companies() {
                         {company._count?.jobs ?? 0} jobs · Joined{" "}
                         {formatDate(company.createdAt)}
                       </p>
+                      <p className="mt-1 text-[12px] text-[#66758F]">
+                        Employer: {company.user?.name ?? "Unassigned"} ·{" "}
+                        {company.isActive ? "Active" : "Inactive"}
+                      </p>
                     </div>
                   </div>
 
-                  <ActionButton
-                    company={company}
-                    onEdit={handleEditCompany}
-                    selected={selectedCompany === company.id}
-                    onClick={() =>
-                      setSelectedCompany((current) =>
-                        current === company.id
-                          ? null
-                          : company.id
-                      )
-                    }
-                  />
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                    <ActionButton label={`View ${company.name}`} onClick={() => setViewingCompany(company)}>
+                      <Eye size={16} />
+                    </ActionButton>
+                    {!company.userId && (
+                      <ActionButton label={`Assign employer to ${company.name}`} onClick={() => handleOpenAssignment(company)}>
+                        <UserRoundPlus size={16} />
+                      </ActionButton>
+                    )}
+                    <ActionButton label={`Edit ${company.name}`} onClick={() => handleEditCompany(company)}>
+                      <Pencil size={16} />
+                    </ActionButton>
+                    <ActionButton
+                      label={`${company.isActive ? "Deactivate" : "Activate"} ${company.name}`}
+                      onClick={() => void handleCompanyStatus(company)}
+                      disabled={savingStatusId === company.id}
+                    >
+                      <Power size={16} />
+                    </ActionButton>
+                  </div>
                 </div>
 
               </div>
@@ -565,7 +689,7 @@ export default function Companies() {
 
                 <div>
                   <label className="text-[13px] font-semibold text-[#26334A]">
-                    Assign Employer *
+                    Assign Employer
                   </label>
 
                   <select
@@ -573,21 +697,8 @@ export default function Companies() {
                     value={form.userId}
                     onChange={handleChange}
                     className={inputClass}
-                    required
                   >
-                    <option value="">
-                      Select employer
-                    </option>
-                    {/* 
-                  {employers.map((employer) => (
-                    <option
-                      key={employer.id}
-                      value={employer.id}
-                    >
-                      {employer.name} ({employer.email})
-                    </option>
-                  ))} */}
-
+                    <option value="">Leave unassigned</option>
                     {availableEmployers.map((employer) => (
                       <option key={employer.id} value={employer.id}>
                         {employer.name} ({employer.email})
@@ -595,18 +706,6 @@ export default function Companies() {
                     ))}
                   </select>
 
-                  {/* {employers.length === 0 && (
-                  <p className="mt-2 text-[12px] text-amber-600">
-                    No employer accounts found. Register an employer first.
-                  </p>
-                )} */}
-
-                  {availableEmployers.length === 0 && (
-                    <p className="mt-2 text-[12px] text-amber-600">
-                      All employers already have a company.
-                      Please register a new employer first.
-                    </p>
-                  )}
                 </div>
               )}
               {/* LOCATION */}
@@ -675,8 +774,7 @@ export default function Companies() {
                 <button
                   type="submit"
                   disabled={
-                    saving ||
-                    (!editingCompany && availableEmployers.length === 0)
+                    saving
                   }
                   className="h-[43px] rounded-[8px] bg-[#5B5CE2] px-6 text-[13px] font-semibold text-white hover:bg-[#5051D5] disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -691,6 +789,141 @@ export default function Companies() {
               </div>
 
             </form>
+          </div>
+        </div>
+      )}
+
+      {companyToAssign && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+          <div className="w-full max-w-[480px] rounded-[16px] bg-white p-6 shadow-xl sm:p-8">
+            <h2 className="text-xl font-semibold text-[#182336]">Assign Employer</h2>
+            <p className="mt-1 text-sm text-[#71809A]">
+              Choose the employer who owns {companyToAssign.name}.
+            </p>
+            <form onSubmit={handleAssignEmployer} className="mt-5 space-y-4">
+              <select
+                value={selectedEmployerId}
+                onChange={(event) => setSelectedEmployerId(event.target.value)}
+                className={inputClass}
+                required
+              >
+                <option value="">Select an available employer</option>
+                {availableEmployers.map((employer) => (
+                  <option key={employer.id} value={employer.id}>
+                    {employer.name} ({employer.email})
+                  </option>
+                ))}
+              </select>
+              {availableEmployers.length === 0 && (
+                <p className="text-sm text-amber-700">
+                  No active, unassigned employer accounts are available.
+                </p>
+              )}
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCompanyToAssign(null)}
+                  disabled={savingAssignment}
+                  className="rounded-lg border border-[#E1E5EC] px-4 py-2 text-sm font-semibold text-[#66758F]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAssignment || !selectedEmployerId}
+                  className="rounded-lg bg-[#5B5CE2] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {savingAssignment ? "Assigning..." : "Assign Employer"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewingCompany && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setViewingCompany(null);
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-[680px] overflow-y-auto rounded-[16px] bg-white p-6 shadow-xl sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                {viewingCompany.logo ? (
+                  <img
+                    src={viewingCompany.logo}
+                    alt={`${viewingCompany.name} logo`}
+                    className="h-[38px] w-[38px] rounded-[9px] object-cover"
+                  />
+                ) : (
+                  <CompanyLogo name={viewingCompany.name} />
+                )}
+                <div>
+                  <h2 className="text-xl font-semibold text-[#182336]">{viewingCompany.name}</h2>
+                  <CompanyStatus isActive={viewingCompany.isActive} />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingCompany(null)}
+                aria-label="Close company details"
+                className="text-xl text-[#71809A] hover:text-[#182336]"
+              >
+                ×
+              </button>
+            </div>
+
+            <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Detail label="Employer">
+                {viewingCompany.user ? (
+                  <>{viewingCompany.user.name}<br />{viewingCompany.user.email}</>
+                ) : "Unassigned"}
+              </Detail>
+              <Detail label="Location">{viewingCompany.location || "Not specified"}</Detail>
+              <Detail label="Website">
+                {viewingCompany.website ? (
+                  <a
+                    href={viewingCompany.website.startsWith("http") ? viewingCompany.website : `https://${viewingCompany.website}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#5B5CE2] hover:underline"
+                  >
+                    {viewingCompany.website}
+                  </a>
+                ) : "Not specified"}
+              </Detail>
+              <Detail label="Created">{formatDate(viewingCompany.createdAt)}</Detail>
+              <div className="sm:col-span-2">
+                <Detail label="Description">{viewingCompany.description || "No description provided."}</Detail>
+              </div>
+            </dl>
+
+            <div className="mt-7">
+              <h3 className="text-base font-semibold text-[#182336]">
+                Posted Jobs ({viewingCompany.jobs?.length ?? 0})
+              </h3>
+              {viewingCompany.jobs?.length ? (
+                <ul className="mt-3 divide-y divide-[#E1E5EC]">
+                  {viewingCompany.jobs.map((job) => (
+                    <li key={job.id} className="flex items-center justify-between gap-4 py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-[#26334A]">{job.title}</p>
+                        <p className="mt-1 text-xs text-[#71809A]">
+                          {job.location} · Posted {formatDate(job.createdAt)}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${job.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                        {job.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-[#71809A]">No jobs have been posted by this company.</p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -715,27 +948,43 @@ function CompanyLogo({ name }: { name: string }) {
 // ========================================
 
 function ActionButton({
-  company,
-  selected,
-  onEdit,
+  label,
+  onClick,
+  disabled = false,
+  children,
 }: {
-  company: Company;
-  selected: boolean;
+  label: string;
   onClick: () => void;
-  onEdit: (company: Company) => void;
-
+  disabled?: boolean;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => onEdit(company)}
-        aria-label={`Actions for ${company.name}`}
-        aria-expanded={selected}
-        className="flex h-8 w-8 items-center cursor-pointer justify-center rounded-md text-[#172238] transition hover:bg-[#F4F5F8]"
-      >
-        <Pencil size={18}/>
-      </button>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="flex h-8 w-8 items-center justify-center rounded-md text-[#172238] transition hover:bg-[#F4F5F8] disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+function CompanyStatus({ isActive }: { isActive: boolean }) {
+  return (
+    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+      {isActive ? "Active" : "Inactive"}
+    </span>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-[#71809A]">{label}</dt>
+      <dd className="mt-1 whitespace-pre-line break-words text-sm text-[#26334A]">{children}</dd>
     </div>
   );
 }

@@ -636,8 +636,10 @@ export const getAdminCompanies = async (
         description: true,
         website: true,
         location: true,
+        logo: true,
         createdAt: true,
         userId: true,
+        isActive: true,
         user: {
           select: {
             id: true,
@@ -649,6 +651,16 @@ export const getAdminCompanies = async (
           select: {
             jobs: true,
           },
+        },
+        jobs: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            isActive: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
         },
       },
     });
@@ -826,68 +838,53 @@ export const createAdminCompany = async (
       });
     }
 
-    // Validate employer selection
-    if (!userId || typeof userId !== "string") {
+    if (userId !== undefined && userId !== null && typeof userId !== "string") {
       return res.status(400).json({
         success: false,
-        message: "Please select an employer.",
+        message: "Please select a valid employer.",
       });
     }
 
     const normalizedName = name.trim();
 
-    // Check whether employer exists
-    const employer = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-      select: {
-        id: true,
-        role: true,
-        isActive: true,
-      },
-    });
-
-    if (!employer) {
-      return res.status(404).json({
-        success: false,
-        message: "Employer not found.",
-      });
-    }
-
-    // Check employer role
-    if (employer.role !== "EMPLOYER") {
-      return res.status(400).json({
-        success: false,
-        message: "Selected user is not an employer.",
-      });
-    }
-
-    if (!employer.isActive) {
-      return res.status(400).json({
-        success: false,
-        message: "A company cannot be created for a deactivated employer.",
-      });
-    }
-
-    // Check if this employer already has a company
-    const existingEmployerCompany =
-      await prisma.company.findUnique({
-        where: {
-          userId,
-        },
-        select: {
-          id: true,
-          name: true,
-        },
+    if (typeof userId === "string" && userId.trim()) {
+      const employer = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, isActive: true },
       });
 
-    if (existingEmployerCompany) {
-      return res.status(409).json({
-        success: false,
-        message:
-          "This employer already has a company registered.",
+      if (!employer) {
+        return res.status(404).json({
+          success: false,
+          message: "Employer not found.",
+        });
+      }
+
+      if (employer.role !== "EMPLOYER") {
+        return res.status(400).json({
+          success: false,
+          message: "Selected user is not an employer.",
+        });
+      }
+
+      if (!employer.isActive) {
+        return res.status(400).json({
+          success: false,
+          message: "A company cannot be created for a deactivated employer.",
+        });
+      }
+
+      const existingEmployerCompany = await prisma.company.findUnique({
+        where: { userId },
+        select: { id: true, name: true },
       });
+
+      if (existingEmployerCompany) {
+        return res.status(409).json({
+          success: false,
+          message: "This employer already has a company registered.",
+        });
+      }
     }
 
     // Check duplicate company name (case-insensitive)
@@ -929,7 +926,7 @@ export const createAdminCompany = async (
           typeof location === "string"
             ? location.trim() || null
             : null,
-        userId,
+        userId: typeof userId === "string" && userId.trim() ? userId : null,
       },
       include: {
         _count: {
@@ -973,13 +970,13 @@ export const assignAdminCompanyToUser = async (
   res: Response
 ) => {
   try {
-    const { id: userId } = req.params;
+    const userId = req.params.id;
     const { companyId } = req.body;
 
-    if (typeof companyId !== "string" || !companyId.trim()) {
+    if (typeof userId !== "string" || typeof companyId !== "string" || !companyId.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Please select a company.",
+        message: "Please select a valid employer and company.",
       });
     }
 
@@ -1009,6 +1006,13 @@ export const assignAdminCompanyToUser = async (
       return res.status(400).json({
         success: false,
         message: "Companies can only be assigned to employer accounts.",
+      });
+    }
+
+    if (!employer.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "Companies can only be assigned to active employer accounts.",
       });
     }
 
@@ -1062,6 +1066,163 @@ export const assignAdminCompanyToUser = async (
     return res.status(500).json({
       success: false,
       message: "Unable to assign company.",
+    });
+  }
+};
+
+export const assignAdminCompanyEmployer = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const id = req.params.id;
+    const { employerId } = req.body;
+
+    if (
+      typeof id !== "string" ||
+      typeof employerId !== "string" ||
+      !employerId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid company and employer.",
+      });
+    }
+
+    const [company, employer] = await Promise.all([
+      prisma.company.findUnique({
+        where: { id },
+        select: { id: true, userId: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: employerId },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          company: { select: { id: true } },
+        },
+      }),
+    ]);
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found.",
+      });
+    }
+
+    if (company.userId) {
+      return res.status(409).json({
+        success: false,
+        message: "This company is already assigned to an employer.",
+      });
+    }
+
+    if (!employer) {
+      return res.status(404).json({
+        success: false,
+        message: "Employer not found.",
+      });
+    }
+
+    if (employer.role !== "EMPLOYER" || !employer.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "Select an active employer account.",
+      });
+    }
+
+    if (employer.company) {
+      return res.status(409).json({
+        success: false,
+        message: "This employer already has a company assigned.",
+      });
+    }
+
+    const assignment = await prisma.company.updateMany({
+      where: { id, userId: null },
+      data: { userId: employer.id },
+    });
+
+    if (assignment.count === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "This company has already been assigned to an employer.",
+      });
+    }
+
+    const assignedCompany = await prisma.company.findUniqueOrThrow({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Employer assigned successfully.",
+      data: assignedCompany,
+    });
+  } catch (error: any) {
+    console.error("Assign company employer error:", error);
+
+    if (error?.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "This employer already has a company assigned.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to assign employer.",
+    });
+  }
+};
+
+export const setAdminCompanyActiveStatus = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const id = req.params.id;
+    const { isActive } = req.body;
+
+    if (typeof id !== "string" || typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid company and status are required.",
+      });
+    }
+
+    const company = await prisma.company.update({
+      where: { id },
+      data: { isActive },
+      select: { id: true, isActive: true },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: isActive
+        ? "Company activated successfully."
+        : "Company deactivated successfully.",
+      data: company,
+    });
+  } catch (error: any) {
+    if (error?.code === "P2025") {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found.",
+      });
+    }
+
+    console.error("Update admin company status error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update company status.",
     });
   }
 };

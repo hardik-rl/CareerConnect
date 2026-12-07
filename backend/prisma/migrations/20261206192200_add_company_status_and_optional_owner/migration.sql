@@ -1,0 +1,5 @@
+ALTER TABLE "companies"
+ALTER COLUMN "userId" DROP NOT NULL;
+
+ALTER TABLE "companies"
+ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true;

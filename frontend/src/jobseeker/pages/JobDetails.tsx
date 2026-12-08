@@ -13,6 +13,7 @@ import { Link, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import { toast } from "react-toastify/unstyled";
 
 type ApiJob = {
   id: string;
@@ -60,8 +61,9 @@ const JobSeekerJobDetails = () => {
   const [job, setJob] = useState<ApiJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
+  const [savingJob, setSavingJob] = useState(false);
   const [isApplied, setIsApplied] = useState(false);
-  const [applyMessage, setApplyMessage] = useState("");
+  // const [applyMessage, setApplyMessage] = useState("");
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -77,8 +79,9 @@ const JobSeekerJobDetails = () => {
       setLoading(true);
       setLoadError("");
       setJob(null);
+      setIsSaved(false);
       setIsApplied(false);
-      setApplyMessage("");
+      // setApplyMessage("");
 
       try {
         const response = await api.get<{
@@ -88,6 +91,20 @@ const JobSeekerJobDetails = () => {
 
         if (!cancelled) {
           setJob(response.data.data);
+        }
+
+        if (isAuthenticated) {
+          try {
+            const savedJobsResponse = await api.get<{
+              success: boolean;
+              data: string[];
+            }>("/saved-jobs");
+            if (!cancelled) {
+              setIsSaved(savedJobsResponse.data.data.includes(id));
+            }
+          } catch (error) {
+            console.error("Failed to load saved jobs:", error);
+          }
         }
       } catch (error) {
         if (!cancelled) {
@@ -107,7 +124,31 @@ const JobSeekerJobDetails = () => {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, isAuthenticated]);
+
+  const handleSaveJob = async () => {
+    if (!job || savingJob) return;
+
+    if (!isAuthenticated) {
+      toast.error("Sign in to save jobs.");
+      return;
+    }
+
+    try {
+      setSavingJob(true);
+      if (isSaved) {
+        await api.delete(`/saved-jobs/${job.id}`);
+        setIsSaved(false);
+      } else {
+        await api.post(`/saved-jobs/${job.id}`);
+        setIsSaved(true);
+      }
+    } catch {
+      toast.error("Unable to update saved jobs. Please try again.");
+    } finally {
+      setSavingJob(false);
+    }
+  };
 
   // const handleApply = async () => {
   //   if (!job || applying || isApplied) return;
@@ -187,32 +228,36 @@ const JobSeekerJobDetails = () => {
   //   }
   // };
 
-const handleApply = async () => {
-  if (!job) return;
+  const handleApply = async () => {
+    if (!job || isApplied || applying) return;
 
-  try {
-    setApplying(true);
-    setApplyMessage("");
+    try {
+      setApplying(true);
+      // setApplyMessage("");
 
-    await api.post("/applications", {
-      jobId: job.id,
-    });
+      await api.post("/applications", {
+        jobId: job.id,
+      });
 
-    setIsApplied(true);
-    setApplyMessage("Application submitted successfully!");
-  } catch (error: any) {
-    if (error.response?.status === 409) {
-      setApplyMessage("You have already applied for this job.");
-    } else {
-      setApplyMessage(
-        error.response?.data?.message ||
+      setIsApplied(true);
+      // setApplyMessage("Application submitted successfully!");
+      toast.success("Application submitted successfully!");
+    } catch (error: any) {
+      if (error.response?.status === 409) {
+        // setApplyMessage("You have already applied for this job.");
+        setIsApplied(true);
+
+        toast.error("You have already applied for this job.");
+      } else {
+        toast.error(
+          error.response?.data?.message ||
           "Failed to submit application."
-      );
+        );
+      }
+    } finally {
+      setApplying(false);
     }
-  } finally {
-    setApplying(false);
-  }
-};
+  };
 
 
 
@@ -273,6 +318,13 @@ const handleApply = async () => {
   return (
     <main className="min-h-screen bg-[#f8f9fb] text-[#151b2b]">
       <div className="mx-auto max-w-[1240px] px-5 pb-16 pt-7 sm:pt-10 xl:px-0">
+        <Link
+          to="/job-list"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#687386] transition hover:text-[#2954f2]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Link>
         <nav
           aria-label="Breadcrumb"
           className="mb-6 flex flex-wrap items-center gap-2 text-[13px] text-[#687386]"
@@ -324,53 +376,13 @@ const handleApply = async () => {
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 sm:w-[170px]">
-              {/* {isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={handleApply}
-                  disabled={applying || isApplied}
-                  className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#2954f2] px-5 text-sm font-semibold text-white transition hover:bg-[#1f46d6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2954f2] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {applying
-                    ? "Applying..."
-                    : isApplied
-                      ? "Applied"
-                      : "Apply now"}
-                </button>
-              ) : (
-                <Link
-                  to="/login"
-                  className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#2954f2] px-5 text-sm font-semibold text-white transition hover:bg-[#1f46d6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2954f2]"
-                >
-                  Apply now
-                </Link>
-              )} */}
-
-
-
-              {/* <button
-  type="button"
-  onClick={() => {
-    console.log("1. Apply button clicked");
-    console.log("2. Job:", job);
-    console.log("3. Authenticated:", isAuthenticated);
-    console.log("4. Applying:", applying);
-    console.log("5. Already applied:", isApplied);
-
-    void handleApply();
-  }}
-  className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#2954f2] px-5 text-sm font-semibold text-white"
->
-  Apply now
-</button> */}
-
-
-
               <button
-                type="button"
                 onClick={handleApply}
                 disabled={applying || isApplied}
-                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#2954f2] px-5 text-sm font-semibold text-white"
+                className={`px-6 py-3 rounded-lg font-semibold transition cursor-pointer ${isApplied
+                    ? "bg-green-100 text-green-700 cursor-not-allowed"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
+                  }`}
               >
                 {applying
                   ? "Applying..."
@@ -379,24 +391,25 @@ const handleApply = async () => {
                     : "Apply Now"}
               </button>
 
-              {applyMessage && <p role="status">{applyMessage}</p>}
+              {/* {applyMessage && <p role="status">{applyMessage}</p>} */}
 
               <button
                 type="button"
                 aria-pressed={isSaved}
-                onClick={() => setIsSaved((saved) => !saved)}
-                className={`inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2954f2] ${isSaved
-                    ? "border-[#cdd8ff] bg-[#f2f5ff] text-[#2954f2]"
-                    : "border-[#dce2eb] bg-white text-[#343d4c] hover:bg-[#f8f9fb]"
+                onClick={() => void handleSaveJob()}
+                disabled={savingJob}
+                className={`inline-flex h-11 items-center cursor-pointer justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2954f2] ${isSaved
+                  ? "border-[#cdd8ff] bg-[#f2f5ff] text-[#2954f2]"
+                  : "border-[#dce2eb] bg-white text-[#343d4c] hover:bg-[#f8f9fb]"
                   }`}
               >
                 <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
-                {isSaved ? "Saved" : "Save job"}
+                {savingJob ? "Saving..." : isSaved ? "Saved" : "Save job"}
               </button>
             </div>
           </div>
 
-          {applyMessage && (
+          {/* {applyMessage && (
             <p
               role="status"
               className={`mt-5 text-sm ${isApplied
@@ -406,7 +419,7 @@ const handleApply = async () => {
             >
               {applyMessage}
             </p>
-          )}
+          )} */}
         </section>
 
         <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -532,14 +545,6 @@ const handleApply = async () => {
             </section>
           </aside>
         </div>
-
-        <Link
-          to="/job-list"
-          className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#687386] transition hover:text-[#2954f2]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to all jobs
-        </Link>
       </div>
     </main>
   );

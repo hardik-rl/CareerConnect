@@ -52,28 +52,32 @@ function Header() {
         </Link>
 
         {/* ================= DESKTOP NAVIGATION ================= */}
-        <nav className="hidden items-center gap-[54px] md:flex">
-          <Link
-            to="/job-list"
-            className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
-          >
-            Find Jobs
-          </Link>
 
-          <Link
-            to="/companies"
-            className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
-          >
-            Companies
-          </Link>
+        {(!isAuthenticated || user?.role === "JOB_SEEKER") && (
 
-          <Link
-            to="/career-advice"
-            className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
-          >
-            Career Advice
-          </Link>
-        </nav>
+          <nav className="hidden items-center gap-[54px] md:flex">
+            <Link
+              to="/job-list"
+              className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
+            >
+              Find Jobs
+            </Link>
+
+            <Link
+              to="/companies"
+              className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
+            >
+              Companies
+            </Link>
+
+            <Link
+              to="/career-advice"
+              className="text-[14px] text-[#616b7a] transition hover:text-[#2954f2]"
+            >
+              Career Advice
+            </Link>
+          </nav>
+        )}
 
         {/* ================= DESKTOP AUTH ================= */}
         <div className="hidden items-center gap-[10px] md:flex">
@@ -207,6 +211,14 @@ function Header() {
 
                       Applications
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/job-seeker/saved-jobs")}
+                      className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-[14px] text-[#374151] transition hover:bg-[#f5f7fa]"
+                    >
+                      <IdCard />
+                      Saved Jobs
+                    </button>
                   </>
                 )}
 
@@ -324,145 +336,154 @@ function Header() {
       {/* ================= MOBILE MENU ================= */}
       {menuOpen && (
         <div className="absolute left-0 right-0 top-[72px] z-50 border-b border-[#e0e5ed] bg-white px-5 py-6 shadow-lg md:hidden">
-          <nav className="flex flex-col gap-4">
-            {/* Public Links */}
-            <Link
-              to="/job-list"
-              className="text-[#616b7a]"
-              onClick={() => setMenuOpen(false)}
-            >
-              Find Jobs
-            </Link>
+          {(!isAuthenticated || user?.role === "JOB_SEEKER") && (
+            <nav className="flex flex-col gap-4">
+              {/* Public Links */}
+              <Link
+                to="/job-list"
+                className="text-[#616b7a]"
+                onClick={() => setMenuOpen(false)}
+              >
+                Find Jobs
+              </Link>
 
-            <Link
-              to="/companies"
-              className="text-[#616b7a]"
-              onClick={() => setMenuOpen(false)}
-            >
-              Companies
-            </Link>
+              <Link
+                to="/companies"
+                className="text-[#616b7a]"
+                onClick={() => setMenuOpen(false)}
+              >
+                Companies
+              </Link>
 
-            <Link
-              to="/career-advice"
-              className="text-[#616b7a]"
-              onClick={() => setMenuOpen(false)}
-            >
-              Career Advice
-            </Link>
+              <Link
+                to="/career-advice"
+                className="text-[#616b7a]"
+                onClick={() => setMenuOpen(false)}
+              >
+                Career Advice
+              </Link>
 
-            <div className="my-1 border-t border-[#eef1f5]" />
+              <div className="my-1 border-t border-[#eef1f5]" />
 
-            {/* ================= MOBILE LOGGED OUT ================= */}
-            {!isAuthenticated ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleNavigate("/login")}
-                  className="h-[46px] rounded-[10px] border border-[#e0e5ed]"
-                >
-                  Log in
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleNavigate("/register")}
-                  className="h-[46px] rounded-[10px] bg-[#2954f2] text-white"
-                >
-                  Register
-                </button>
-              </>
-            ) : (
-              <>
-                {/* User Info */}
-                <div className="rounded-[10px] bg-[#f5f7fa] px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eaf0ff] text-sm font-bold text-[#2954f2]">
-                      {user?.name?.charAt(0).toUpperCase()}
-                    </div>
-
-                    <div>
-                      <p className="text-sm font-semibold text-[#131925]">
-                        {user?.name}
-                      </p>
-
-                      <p className="text-xs text-[#6b7280]">
-                        {getRoleLabel()}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ================= PROFILE ================= */}
-                <ProfileMenuButton
-                  mobile
-                  onClick={() => handleNavigate(profilePath)}
-                />
-
-                {/* ================= JOB SEEKER ================= */}
-                {user?.role === "JOB_SEEKER" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate("/dashboard")}
-                      className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
-                    >
-                      Dashboard
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate("/applications")}
-                      className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
-                    >
-                      Applications
-                    </button>
-                  </>
-                )}
-
-                {/* ================= EMPLOYER ================= */}
-                {user?.role === "EMPLOYER" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate("/employer/jobs")}
-                      className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
-                    >
-                      My Jobs
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleNavigate("/employer/applications")
-                      }
-                      className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
-                    >
-                      Applications
-                    </button>
-                  </>
-                )}
-
-                {/* ================= ADMIN ================= */}
-                {user?.role === "ADMIN" && (
+              {/* ================= MOBILE LOGGED OUT ================= */}
+              {!isAuthenticated ? (
+                <>
                   <button
                     type="button"
-                    onClick={() => handleNavigate("/admin")}
-                    className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                    onClick={() => handleNavigate("/login")}
+                    className="h-[46px] rounded-[10px] border border-[#e0e5ed]"
                   >
-                    Admin Dashboard
+                    Log in
                   </button>
-                )}
 
-                {/* ================= LOGOUT ================= */}
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-[10px] border border-red-200 px-4 py-3 text-left text-sm font-medium text-red-600"
-                >
-                  Log out
-                </button>
-              </>
-            )}
-          </nav>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("/register")}
+                    className="h-[46px] rounded-[10px] bg-[#2954f2] text-white"
+                  >
+                    Register
+                  </button>
+                </>
+              ) : (
+                <>
+                  {/* User Info */}
+                  <div className="rounded-[10px] bg-[#f5f7fa] px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eaf0ff] text-sm font-bold text-[#2954f2]">
+                        {user?.name?.charAt(0).toUpperCase()}
+                      </div>
+
+                      <div>
+                        <p className="text-sm font-semibold text-[#131925]">
+                          {user?.name}
+                        </p>
+
+                        <p className="text-xs text-[#6b7280]">
+                          {getRoleLabel()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ================= PROFILE ================= */}
+                  <ProfileMenuButton
+                    mobile
+                    onClick={() => handleNavigate(profilePath)}
+                  />
+
+                  {/* ================= JOB SEEKER ================= */}
+                  {user?.role === "JOB_SEEKER" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate("/dashboard")}
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        Dashboard
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate("/applications")}
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        Applications
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate("/job-seeker/saved-jobs")}
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        Saved Jobs
+                      </button>
+                    </>
+                  )}
+
+                  {/* ================= EMPLOYER ================= */}
+                  {user?.role === "EMPLOYER" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate("/employer/jobs")}
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        My Jobs
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleNavigate("/employer/applications")
+                        }
+                        className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                      >
+                        Applications
+                      </button>
+                    </>
+                  )}
+
+                  {/* ================= ADMIN ================= */}
+                  {user?.role === "ADMIN" && (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate("/admin")}
+                      className="rounded-[10px] border border-[#e0e5ed] px-4 py-3 text-left text-sm font-medium text-[#374151]"
+                    >
+                      Admin Dashboard
+                    </button>
+                  )}
+
+                  {/* ================= LOGOUT ================= */}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="rounded-[10px] border border-red-200 px-4 py-3 text-left text-sm font-medium text-red-600"
+                  >
+                    Log out
+                  </button>
+                </>
+              )}
+            </nav>
+          )}
         </div>
       )}
     </header>

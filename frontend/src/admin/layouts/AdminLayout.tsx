@@ -1,8 +1,8 @@
 import AdminSidebar from "../components/AdminSidebar";
 import AdminHeader from "../components/AdminHeader";
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
 import { useHeader } from "../context/HeaderContext";
+import { Outlet } from "react-router-dom";
 
 const AdminLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -14,11 +14,11 @@ const AdminLayout = () => {
                 onClose={() => setSidebarOpen(false)}
             />
 
-            <div className="lg:ml-[250px] min-h-screen">
-                <AdminHeader 
-                  onMenuClick={() => setSidebarOpen(true)}
-                  title={title}
-                  subtitle={subtitle}
+            <div className="lg:ml-[250px] min-h-screen print:ml-0">
+                <AdminHeader
+                    onMenuClick={() => setSidebarOpen(true)}
+                    title={title}
+                    subtitle={subtitle}
                 />
 
                 <main className="bg-[#f9fafc]">

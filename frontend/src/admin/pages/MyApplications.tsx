@@ -274,6 +274,7 @@ type ApiApplicationStatus =
   | "PENDING"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED";
 
@@ -281,6 +282,7 @@ type ApplicationStatus =
   | "Applied"
   | "Under Review"
   | "Shortlisted"
+  | "Interview"
   | "Rejected"
   | "Accepted";
 
@@ -317,6 +319,7 @@ const FILTERS = [
   "Applied",
   "Under Review",
   "Shortlisted",
+  "Interview",
   "Rejected",
   "Accepted",
 ] as const;
@@ -327,6 +330,7 @@ const statusLabels: Record<ApiApplicationStatus, ApplicationStatus> = {
   PENDING: "Applied",
   REVIEWED: "Under Review",
   SHORTLISTED: "Shortlisted",
+  INTERVIEW: "Interview",
   REJECTED: "Rejected",
   ACCEPTED: "Accepted",
 };
@@ -335,6 +339,7 @@ const statusClasses: Record<ApplicationStatus, string> = {
   Applied: "bg-[#e8f2ff] text-[#3885eb]",
   "Under Review": "bg-[#fff7e6] text-[#b7791f]",
   Shortlisted: "bg-[#f0f0ff] text-[#5c5ce0]",
+  Interview: "bg-[#e5f7ef] text-[#359b70]",
   Rejected: "bg-[#ffebeb] text-[#e03d3d]",
   Accepted: "bg-[#e5f7ed] text-[#14b266]",
 };

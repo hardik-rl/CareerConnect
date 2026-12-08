@@ -58,11 +58,11 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         break;
 
       case "JOB_SEEKER":
-        navigate("/job-seeker/dashboard");
+        navigate("/job-seeker");
         break;
 
       case "EMPLOYER":
-        navigate("/employer/dashboard");
+        navigate("/employer");
         break;
 
       default:

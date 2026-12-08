@@ -46,6 +46,33 @@ export const getMyApplications = async (
   }
 };
 
+export const getJobSeekerDashboardStats = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const userId = req.user!.userId;
+    const [applications, savedJobs, profileViews, interviewInvites] =
+      await Promise.all([
+        prisma.application.count({ where: { userId } }),
+        prisma.savedJob.count({ where: { userId } }),
+        prisma.profileView.count({ where: { profileUserId: userId } }),
+        prisma.application.count({ where: { userId, status: "INTERVIEW" } }),
+      ]);
+
+    return res.status(200).json({
+      success: true,
+      data: { applications, savedJobs, profileViews, interviewInvites },
+    });
+  } catch (error) {
+    console.error("Get job seeker dashboard stats error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load dashboard statistics",
+    });
+  }
+};
 
 
 
@@ -67,6 +94,11 @@ export const applyForJob = async (
       where: {
         id: jobId,
       },
+      include: {
+        company: {
+          select: { isActive: true },
+        },
+      },
     });
 
     if (!job) {
@@ -80,6 +112,13 @@ export const applyForJob = async (
       return res.status(400).json({
         success: false,
         message: "This job is no longer active",
+      });
+    }
+
+    if (!job.company.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "This company's account is inactive",
       });
     }
 
@@ -206,6 +245,7 @@ export const updateApplicationStatus = async (
       "PENDING",
       "REVIEWED",
       "SHORTLISTED",
+      "INTERVIEW",
       "REJECTED",
       "ACCEPTED",
     ] as const;
@@ -349,6 +389,7 @@ export const updateEmployerApplicationStatus = async (
     "PENDING",
     "REVIEWED",
     "SHORTLISTED",
+    "INTERVIEW",
     "REJECTED",
     "ACCEPTED",
   ] as const;
@@ -485,6 +526,15 @@ export const getEmployerApplicationById = async (
       return res.status(404).json({
         success: false,
         message: "Application not found for your company",
+      });
+    }
+
+    if (application.userId !== req.user!.userId) {
+      await prisma.profileView.create({
+        data: {
+          profileUserId: application.userId,
+          viewerUserId: req.user!.userId,
+        },
       });
     }
 

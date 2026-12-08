@@ -1,40 +1,309 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useHeader } from "../context/HeaderContext";
+import api from "../../services/api";
 
-const stats = [
-  {
-    title: "Total Users",
-    value: "12,840",
-  },
-  {
-    title: "Active Jobs",
-    value: "1,248",
-  },
-  {
-    title: "Applications",
-    value: "4,562",
-  },
-  {
-    title: "Reports",
-    value: "94",
-  },
-];
+// ========================================
+// TYPES
+// ========================================
 
-const activities = [
-  "New employer registered",
-  "Job pending review",
-  "User reported a listing",
-  "Application milestone",
-];
+interface DashboardStats {
+  totalUsers: number;
+  activeJobs: number;
+  totalApplications: number;
+  reports?: number;
+}
 
-const bars = [56, 98, 140, 182, 56, 98, 140];
+interface ActivityData {
+  date: string;
+  count: number;
+}
+
+interface RecentJob {
+  id: string;
+  title: string;
+  createdAt: string;
+  company?: {
+    name: string;
+  };
+}
+
+interface RecentApplication {
+  id: string;
+  createdAt: string;
+  user?: {
+    name?: string;
+    firstName?: string;
+  };
+  job?: {
+    title?: string;
+  };
+}
+
+interface DashboardResponse {
+  stats: DashboardStats;
+  applicationActivity: ActivityData[];
+  recentJobs: RecentJob[];
+  recentApplications: RecentApplication[];
+}
+
+interface ActivityItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  createdAt: string;
+}
+
+// ========================================
+// COMPONENT
+// ========================================
 
 const AdminDashboard = () => {
   const { setHeader } = useHeader();
 
+  const [dashboard, setDashboard] =
+    useState<DashboardResponse | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [adminName, setAdminName] = useState("Admin");
+
+  // ========================================
+  // HEADER + ADMIN NAME
+  // ========================================
+
   useEffect(() => {
-    setHeader("Overview", "Monitor your platform activity and performance");
+    setHeader(
+      "Overview",
+      "Monitor your platform activity and performance"
+    );
+
+    try {
+      const storedUser = localStorage.getItem("user");
+
+      if (storedUser) {
+        const user = JSON.parse(storedUser);
+
+        setAdminName(
+          user.name ||
+          user.firstName ||
+          "Admin"
+        );
+      }
+    } catch (err) {
+      console.error("User data error:", err);
+    }
   }, [setHeader]);
+
+  // ========================================
+  // FETCH DASHBOARD API
+  // ========================================
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await api.get("/admin/dashboard");
+
+        const result =
+          response.data.data || response.data;
+
+        console.log("ADMIN DASHBOARD:", result);
+        console.log(
+          "APPLICATION ACTIVITY:",
+          result.applicationActivity
+        );
+
+        setDashboard(result);
+      } catch (err: any) {
+        console.error("Dashboard API Error:", err);
+
+        setError(
+          err.response?.data?.message ||
+          "Unable to load dashboard data."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboard();
+  }, []);
+
+  // ========================================
+  // STAT CARDS
+  // ========================================
+
+  const stats = [
+    {
+      title: "Total Users",
+      value: dashboard?.stats?.totalUsers ?? 0,
+    },
+    {
+      title: "Active Jobs",
+      value: dashboard?.stats?.activeJobs ?? 0,
+    },
+    {
+      title: "Applications",
+      value: dashboard?.stats?.totalApplications ?? 0,
+    },
+    {
+      title: "Reports",
+      value: dashboard?.stats?.reports ?? "—",
+    },
+  ];
+
+  // ========================================
+  // APPLICATION ACTIVITY - LAST 7 DAYS
+  // ========================================
+
+  const chartData = Array.from(
+    { length: 7 },
+    (_, index) => {
+      const date = new Date();
+
+      // Use UTC dates to match backend aggregation
+      date.setUTCHours(0, 0, 0, 0);
+
+      date.setUTCDate(
+        date.getUTCDate() - (6 - index)
+      );
+
+      const dateKey = date.toISOString().slice(0, 10);
+
+      const activity =
+        dashboard?.applicationActivity?.find(
+          (item) =>
+            String(item.date).slice(0, 10) === dateKey
+        );
+
+      return {
+        date: dateKey,
+        count: Number(activity?.count ?? 0),
+      };
+    }
+  );
+
+  const maxCount = Math.max(
+    ...chartData.map((item) => item.count),
+    1
+  );
+
+  // ========================================
+  // RECENT ACTIVITY
+  // ========================================
+
+  const recentActivities: ActivityItem[] = [
+    ...(dashboard?.recentJobs || []).map((job) => ({
+      id: `job-${job.id}`,
+      title: "New job posted",
+      subtitle: `${
+        job.title
+      } • ${job.company?.name || "Employer"}`,
+      createdAt: job.createdAt,
+    })),
+
+    ...(dashboard?.recentApplications || []).map(
+      (application) => ({
+        id: `application-${application.id}`,
+        title: "New application received",
+        subtitle: `${
+          application.user?.name ||
+          application.user?.firstName ||
+          "Candidate"
+        } applied for ${
+          application.job?.title || "a job"
+        }`,
+        createdAt: application.createdAt,
+      })
+    ),
+  ]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime()
+    )
+    .slice(0, 5);
+
+  // ========================================
+  // FORMAT ACTIVITY TIME
+  // ========================================
+
+  const formatTime = (date: string) => {
+    if (!date) return "";
+
+    const timestamp = new Date(date).getTime();
+
+    if (Number.isNaN(timestamp)) return "";
+
+    const diff = Math.max(
+      0,
+      Date.now() - timestamp
+    );
+
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+
+    if (minutes < 1) return "Just now";
+
+    if (minutes < 60) {
+      return `${minutes} minutes ago`;
+    }
+
+    if (hours < 24) {
+      return `${hours} hours ago`;
+    }
+
+    if (days < 7) {
+      return `${days} days ago`;
+    }
+
+    return new Date(date).toLocaleDateString();
+  };
+
+  // ========================================
+  // LOADING STATE
+  // ========================================
+
+  if (loading) {
+    return (
+      <div className="min-h-[calc(100vh-78px)] bg-[#F7F8FC] flex items-center justify-center">
+        <p className="text-[14px] text-[#71809A]">
+          Loading dashboard...
+        </p>
+      </div>
+    );
+  }
+
+  // ========================================
+  // ERROR STATE
+  // ========================================
+
+  if (error) {
+    return (
+      <div className="min-h-[calc(100vh-78px)] bg-[#F7F8FC] px-8 py-10">
+        <div className="rounded-[14px] bg-white p-6">
+          <p className="text-[15px] font-medium text-red-500">
+            {error}
+          </p>
+
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-4 rounded-lg bg-[#5C5BE2] px-5 py-2 text-sm text-white"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ========================================
+  // MAIN UI
+  // ========================================
 
   return (
     <div
@@ -49,9 +318,10 @@ const AdminDashboard = () => {
         max-sm:pt-[24px]
       "
     >
-      {/* =========================================
+      {/* =====================================
           WELCOME
-      ========================================= */}
+      ===================================== */}
+
       <section>
         <h2
           className="
@@ -64,7 +334,7 @@ const AdminDashboard = () => {
             max-sm:leading-[30px]
           "
         >
-          Welcome back, Hardik
+          Welcome back, {adminName}
         </h2>
 
         <p
@@ -79,9 +349,10 @@ const AdminDashboard = () => {
         </p>
       </section>
 
-      {/* =========================================
+      {/* =====================================
           STAT CARDS
-      ========================================= */}
+      ===================================== */}
+
       <section
         className="
           mt-[39px]
@@ -129,7 +400,9 @@ const AdminDashboard = () => {
                 text-[#182336]
               "
             >
-              {stat.value}
+              {typeof stat.value === "number"
+                ? stat.value.toLocaleString("en-IN")
+                : stat.value}
             </p>
 
             <p
@@ -138,18 +411,21 @@ const AdminDashboard = () => {
                 text-[12px]
                 font-medium
                 leading-[15px]
-                text-[#00B86B]
+                text-[#71809A]
               "
             >
-              ↑ 12.5% this month
+              {stat.title === "Reports"
+                ? "Data not available"
+                : "Live platform data"}
             </p>
           </div>
         ))}
       </section>
 
-      {/* =========================================
+      {/* =====================================
           ACTIVITY + RECENT ACTIVITY
-      ========================================= */}
+      ===================================== */}
+
       <section
         className="
           mt-[38px]
@@ -163,8 +439,9 @@ const AdminDashboard = () => {
         "
       >
         {/* =====================================
-            APPLICATION ACTIVITY
+            APPLICATION ACTIVITY CHART
         ===================================== */}
+
         <div
           className="
             h-[300px]
@@ -189,7 +466,8 @@ const AdminDashboard = () => {
             Application activity
           </h3>
 
-          {/* Chart */}
+          {/* Dynamic Chart Bars */}
+
           <div
             className="
               flex
@@ -204,31 +482,58 @@ const AdminDashboard = () => {
               max-sm:pt-[25px]
             "
           >
-            {bars.map((height, index) => (
-              <div
-                key={index}
-                className="
-                  w-[38px]
-                  shrink-0
-                  rounded-[9px]
-                  bg-[#5C5BE2]
-                  max-md:w-[34px]
-                  max-sm:w-[28px]
-                "
-                style={{
-                  height: `${height}px`,
-                }}
-              />
-            ))}
+            {chartData.map((item) => {
+              const barHeight =
+                item.count > 0
+                  ? Math.max(
+                      (item.count / maxCount) * 182,
+                      8
+                    )
+                  : 0;
+
+              return (
+                <div
+                  key={item.date}
+                  className="
+                    flex
+                    h-full
+                    items-end
+                    justify-center
+                  "
+                >
+                  <div
+                    title={`${item.count} applications`}
+                    className="
+                      w-[38px]
+                      shrink-0
+                      rounded-[9px]
+                      bg-[#5C5BE2]
+                      transition-all
+                      duration-500
+                      max-md:w-[34px]
+                      max-sm:w-[28px]
+                    "
+                    style={{
+                      height: `${barHeight}px`,
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* =====================================
             RECENT ACTIVITY
         ===================================== */}
+
         <div
           className="
             h-[300px]
+            overflow-y-auto
+            scrollbar-thin
+            scrollbar-thumb-[#D9D9D9]
+            scrollbar-track-[#F7F8FC]
             rounded-[14px]
             bg-white
             px-[24px]
@@ -250,31 +555,48 @@ const AdminDashboard = () => {
           </h3>
 
           <div className="mt-[25px] space-y-[14px]">
-            {activities.map((activity) => (
-              <div key={activity}>
-                <p
-                  className="
-                    text-[14px]
-                    font-semibold
-                    leading-[17px]
-                    text-[#253044]
-                  "
-                >
-                  {activity}
-                </p>
+            {recentActivities.length > 0 ? (
+              recentActivities.map((activity) => (
+                <div key={activity.id}>
+                  <p
+                    className="
+                      text-[14px]
+                      font-semibold
+                      leading-[17px]
+                      text-[#253044]
+                    "
+                  >
+                    {activity.title}
+                  </p>
 
-                <p
-                  className="
-                    mt-[5px]
-                    text-[12px]
-                    leading-[15px]
-                    text-[#71809A]
-                  "
-                >
-                  A few minutes ago
-                </p>
-              </div>
-            ))}
+                  <p
+                    className="
+                      mt-[5px]
+                      text-[12px]
+                      leading-[15px]
+                      text-[#71809A]
+                    "
+                  >
+                    {activity.subtitle}
+                  </p>
+
+                  <p
+                    className="
+                      mt-[4px]
+                      text-[11px]
+                      leading-[15px]
+                      text-[#9AA4B5]
+                    "
+                  >
+                    {formatTime(activity.createdAt)}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="text-[13px] text-[#71809A]">
+                No recent activity found.
+              </p>
+            )}
           </div>
         </div>
       </section>

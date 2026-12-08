@@ -2,17 +2,52 @@ import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma.js";
+import {
+  getPasswordPolicyError,
+  getPlatformSettings,
+} from "../utils/platformSettings.js";
 
 export const register = async (req: Request, res: Response) => {
   try {
     const { name, email, password, role } = req.body;
 
-    // Validation
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Name, email and password are required",
       });
+    }
+
+    if (role !== undefined && role !== "JOB_SEEKER" && role !== "EMPLOYER") {
+      return res.status(400).json({
+        success: false,
+        message: "Please choose a valid account type.",
+      });
+    }
+
+    const accountRole = role || "JOB_SEEKER";
+    const settings = await getPlatformSettings();
+    if (
+      !settings.allowRegistration ||
+      (accountRole === "EMPLOYER" && !settings.employerRegistration) ||
+      (accountRole === "JOB_SEEKER" && !settings.jobSeekerRegistration)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Registration for this account type is currently disabled.",
+      });
+    }
+
+    const passwordError = getPasswordPolicyError(password, settings);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
     }
 
     // Check existing user
@@ -36,7 +71,7 @@ export const register = async (req: Request, res: Response) => {
         name,
         email,
         password: hashedPassword,
-        role: role || "JOB_SEEKER",
+        role: accountRole,
       },
       select: {
         id: true,
@@ -100,6 +135,13 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been deactivated. Contact an administrator.",
+      });
+    }
+
     // JWT secret
     const jwtSecret = process.env.JWT_SECRET;
 
@@ -121,7 +163,7 @@ export const login = async (req: Request, res: Response) => {
       },
       jwtSecret,
       {
-        expiresIn: "7d",
+        expiresIn: `${(await getPlatformSettings()).sessionDurationDays}d`,
       }
     );
 

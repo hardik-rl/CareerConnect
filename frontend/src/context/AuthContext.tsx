@@ -55,6 +55,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      setToken(null);
+      setUser(null);
+    };
+
+    window.addEventListener("careerconnect:unauthorized", handleUnauthorized);
+    return () =>
+      window.removeEventListener(
+        "careerconnect:unauthorized",
+        handleUnauthorized,
+      );
+  }, []);
+
   // Login
   const login = (loggedInUser: User, loggedInToken: string) => {
     localStorage.setItem("token", loggedInToken);

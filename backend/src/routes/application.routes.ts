@@ -89,6 +89,7 @@ import { Router } from "express";
 
 import {
   applyForJob,
+  getJobSeekerDashboardStats,
   getMyApplications,
   getAllApplicationsForAdmin,
   updateApplicationStatus,
@@ -121,6 +122,13 @@ router.get(
   authenticate,
   authorize("JOB_SEEKER"),
   getMyApplications
+);
+
+router.get(
+  "/dashboard/stats",
+  authenticate,
+  authorize("JOB_SEEKER"),
+  getJobSeekerDashboardStats
 );
 
 router.get(

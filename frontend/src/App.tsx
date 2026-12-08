@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Home from './components/Home'
 import JobList from './components/JobList'
@@ -25,6 +25,7 @@ import JobSeekerProfile from "./jobseeker/pages/JobSeekerProfile";
 import JobSeekerDashboard from "./jobseeker/pages/Dashboard";
 import JobSeekerLayout from "./jobseeker/layouts/JobSeekerLayout";
 import JobSeekerApplications from "./jobseeker/pages/JobSeekerApplications";
+import SavedJobs from "./jobseeker/pages/SavedJobs";
 import NotFound from "./pages/NotFound";
 import EmployerDashboard from "./employer/pages/Dashboard";
 import EmployerLayout from "./employer/layouts/EmployerLayout";
@@ -38,6 +39,27 @@ import JobSeekerJobDetails from "./jobseeker/pages/JobDetails";
 import EmployerJobDetails from "./employer/pages/JobDetails";
 import EmployerApplicationsDetails from "./employer/pages/EmployerApplicationsDetails";
 import JobSeekerApplicationsDetails from "./jobseeker/pages/JobSeekerApplicationsDetails";
+import { ToastContainer } from "react-toastify";
+
+import EmployerProfilePage from "./employer/pages/EmployerProfilePage";
+import { useAuth } from "./context/AuthContext";
+
+const HomeRoute = () => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div className="min-h-screen bg-[#f7f8fa]" aria-busy="true" />;
+  }
+
+  if (user?.role === "EMPLOYER") {
+    return <Navigate to="/employer" replace />;
+  }
+  if (user?.role === "JOB_SEEKER") {
+    return <Navigate to="/job-seeker" replace />;
+  }
+
+  return <Home />;
+};
 
 function App() {
 
@@ -50,7 +72,7 @@ function App() {
           <Route path="/" element={<PublicLayout />}>
             <Route
               index
-              element={<Home />}
+              element={<HomeRoute />}
             />
             <Route path="/job-list" element={<JobList />} />
             <Route path="/jobs/:id" element={<JobDetails />} />
@@ -85,14 +107,16 @@ function App() {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="profile" element={<Profile />} />
             </Route>
+            <Route path="*" element={<NotFound />} />
           </Route>
 
           {/* Job Seeker Role */}
           <Route path="/job-seeker" element={<JobSeekerLayout />}>
-            <Route path="dashboard" element={<JobSeekerDashboard />} />
+            <Route index element={<JobSeekerDashboard />} />
             <Route path="/job-seeker/jobs/:id" element={<JobSeekerJobDetails />} />
             <Route path="profile" element={<JobSeekerProfile />} />
             <Route path="applications" element={<JobSeekerApplications />} />
+            <Route path="saved-jobs" element={<SavedJobs />} />
             <Route
               path="applications/:id"
               element={<JobSeekerApplicationsDetails />}
@@ -102,8 +126,9 @@ function App() {
 
           {/* Employer Role */}
           <Route path="/employer" element={<EmployerLayout />}>
+            <Route index element={<EmployerDashboard />} />
+            <Route path="profile" element={<EmployerProfilePage />} />
             <Route path="profile/:id" element={<EmployerProfile />} />
-            <Route path="dashboard" element={<EmployerDashboard />} />
             <Route path="applications" element={<EmployerApplications />} />
             <Route path="managejobs" element={<EmployerManageJobs />} />
             {/* <Route path="postnewjob" element={<PostNewJob />} /> */}
@@ -116,6 +141,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+        <ToastContainer />
       </BrowserRouter>
     </>
   )

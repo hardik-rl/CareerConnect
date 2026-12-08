@@ -6,6 +6,7 @@ type ApplicationStatus =
   | "PENDING"
   | "REVIEWED"
   | "SHORTLISTED"
+  | "INTERVIEW"
   | "REJECTED"
   | "ACCEPTED";
 
@@ -41,6 +42,7 @@ const statusLabels: Record<ApplicationStatus, string> = {
   PENDING: "New",
   REVIEWED: "Review",
   SHORTLISTED: "Shortlisted",
+  INTERVIEW: "Interview",
   REJECTED: "Rejected",
   ACCEPTED: "Accepted",
 };
@@ -49,6 +51,7 @@ const statusClasses: Record<ApplicationStatus, string> = {
   PENDING: "bg-[#E7F0FF] text-[#3B82F6]",
   REVIEWED: "bg-[#EEEEFF] text-[#5B57D9]",
   SHORTLISTED: "bg-[#E3F7ED] text-[#16B364]",
+  INTERVIEW: "bg-[#E7F0FF] text-[#3B82F6]",
   REJECTED: "bg-[#FEE2E2] text-[#DC2626]",
   ACCEPTED: "bg-[#FFF4DF] text-[#B77908]",
 };

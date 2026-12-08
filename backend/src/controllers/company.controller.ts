@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import prisma from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
+import { getPlatformSettings } from "../utils/platformSettings.js";
 
 const companySchema = z.object({
   name: z.string().trim().min(1).max(160),
@@ -26,6 +27,7 @@ export const createMyCompany = async (
   }
 
   try {
+    const settings = await getPlatformSettings();
     const company = await prisma.company.upsert({
       where: {
         userId: req.user!.userId,
@@ -37,6 +39,7 @@ export const createMyCompany = async (
         location: parsed.data.location || null,
         logo: parsed.data.logo || null,
         userId: req.user!.userId,
+        isActive: !settings.companyApproval,
       },
       update: {
         name: parsed.data.name,
@@ -61,3 +64,144 @@ export const createMyCompany = async (
     });
   }
 };
+
+
+export const getMyCompany = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const company = await prisma.company.findUnique({
+      where: {
+        userId: req.user!.userId,
+      },
+    });
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "No company is linked to your employer account.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: company,
+    });
+  } catch (error) {
+    console.error("Get my company error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load company profile",
+    });
+  }
+};
+
+
+
+// Get all public companies
+export const getCompanies = async (
+  _req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const companies = await prisma.company.findMany({
+      where: {
+        isActive: true,
+        jobs: {
+          some: {
+            isActive: true,
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        website: true,
+        location: true,
+        logo: true,
+        createdAt: true,
+        _count: {
+          select: {
+            jobs: {
+              where: {
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: companies.length,
+      data: companies,
+    });
+  } catch (error) {
+    console.error("Get companies error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch companies",
+    });
+  }
+};
+
+
+// Get public company details with active jobs
+export const getCompanyById = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const company = await prisma.company.findUnique({
+      where: {
+        id: req.params.id,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        website: true,
+        location: true,
+        logo: true,
+        createdAt: true,
+        jobs: {
+          where: {
+            isActive: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    if (!company) {
+      return res.status(404).json({
+        success: false,
+        message: "Company not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: company,
+    });
+  } catch (error) {
+    console.error("Get company details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch company details",
+    });
+  }
+};
+

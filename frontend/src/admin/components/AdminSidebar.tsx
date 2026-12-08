@@ -49,7 +49,7 @@ const AdminSidebar = ({
 
       <aside
         className={`
-          fixed left-0 top-0 z-50
+          fixed left-0 top-0 z-50 print:hidden
           flex h-screen w-64
           flex-col
           bg-[#1f2937]

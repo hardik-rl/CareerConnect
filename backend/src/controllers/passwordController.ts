@@ -4,6 +4,10 @@ import bcrypt from "bcrypt";
 
 import prisma from "../lib/prisma.js";
 import { sendPasswordResetEmail } from "../utils/passwordResetEmail.js";
+import {
+  getPasswordPolicyError,
+  getPlatformSettings,
+} from "../utils/platformSettings.js";
 
 const RESET_TOKEN_EXPIRY = 15 * 60 * 1000;
 
@@ -118,11 +122,10 @@ export const resetPassword = async (
       });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters",
-      });
+    const settings = await getPlatformSettings();
+    const passwordError = getPasswordPolicyError(password, settings);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
     }
 
     /*

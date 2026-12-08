@@ -14,7 +14,7 @@ const AdminLayout = () => {
                 onClose={() => setSidebarOpen(false)}
             />
 
-            <div className="lg:ml-[250px] min-h-screen">
+            <div className="lg:ml-[250px] min-h-screen print:ml-0">
                 <AdminHeader
                     onMenuClick={() => setSidebarOpen(true)}
                     title={title}

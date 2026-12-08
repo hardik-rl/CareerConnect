@@ -34,9 +34,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-
-      // Don't use window.location.href because it causes a full page reload.
-      // Authentication state should be handled by AuthContext / ProtectedRoute.
+      window.dispatchEvent(new Event("careerconnect:unauthorized"));
     }
 
     return Promise.reject(error);

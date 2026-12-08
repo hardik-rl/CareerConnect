@@ -31,6 +31,7 @@ const AdminHeader = ({
         bg-white
         px-6 sm:px-8
         sticky top-0 z-30
+        print:hidden
       "
     >
       {/* Left Section */}

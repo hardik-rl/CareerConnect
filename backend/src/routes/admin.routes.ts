@@ -15,6 +15,19 @@ import {
   assignAdminCompanyEmployer,
   setAdminCompanyActiveStatus,
 } from "../controllers/admin.controller.js";
+import {
+  getAdminApplicationReport,
+  getAdminCompanyReport,
+  getAdminJobReport,
+  getAdminReportOverview,
+  getAdminUserReport,
+} from "../controllers/adminReports.controller.js";
+import {
+  getAdminSettings,
+  updateAdminPassword,
+  updateAdminProfile,
+  updateAdminSettings,
+} from "../controllers/adminSettings.controller.js";
 
 import {
   authenticate,
@@ -48,5 +61,17 @@ router.patch("/jobs/:id/approve", approveAdminJob);
 
 // Applications management - list
 router.get("/applications", getAdminApplications);
+
+// Platform analytics and configuration
+router.get("/reports/overview", getAdminReportOverview);
+router.get("/reports/users", getAdminUserReport);
+router.get("/reports/jobs", getAdminJobReport);
+router.get("/reports/applications", getAdminApplicationReport);
+router.get("/reports/companies", getAdminCompanyReport);
+
+router.get("/settings", getAdminSettings);
+router.put("/settings", updateAdminSettings);
+router.put("/settings/profile", updateAdminProfile);
+router.put("/settings/password", updateAdminPassword);
 
 export default router;

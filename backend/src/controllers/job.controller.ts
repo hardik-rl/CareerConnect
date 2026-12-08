@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import prisma from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
+import { getPlatformSettings } from "../utils/platformSettings.js";
 
 // const createJobInput = z.object({
 //   title: z.string().trim().min(1).max(200),
@@ -66,6 +67,7 @@ export const createJob = async (
   }
 
   try {
+    const settings = await getPlatformSettings();
     const company = await prisma.company.findUnique({
       where: {
         userId: req.user!.userId,
@@ -89,6 +91,13 @@ export const createJob = async (
     const job = await prisma.job.create({
       data: {
         ...parsed.data,
+        isActive:
+          settings.jobPublishing &&
+          !settings.jobApproval &&
+          (parsed.data.isActive ?? true),
+        expiresAt: new Date(
+          Date.now() + settings.jobExpiryDays * 24 * 60 * 60 * 1000,
+        ),
         companyId: company.id,
       },
       include: {
@@ -121,6 +130,7 @@ export const getJobs = async (_req: AuthRequest, res: Response) => {
     const jobs = await prisma.job.findMany({
       where: {
         isActive: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         company: {
           isActive: true,
         },
@@ -161,6 +171,7 @@ export const getJobById = async (req: AuthRequest, res: Response) => {
       where: {
         id,
         isActive: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         company: { isActive: true },
       },
       include: {

@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import prisma from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
+import { getPlatformSettings } from "../utils/platformSettings.js";
 
 const companySchema = z.object({
   name: z.string().trim().min(1).max(160),
@@ -26,6 +27,7 @@ export const createMyCompany = async (
   }
 
   try {
+    const settings = await getPlatformSettings();
     const company = await prisma.company.upsert({
       where: {
         userId: req.user!.userId,
@@ -37,6 +39,7 @@ export const createMyCompany = async (
         location: parsed.data.location || null,
         logo: parsed.data.logo || null,
         userId: req.user!.userId,
+        isActive: !settings.companyApproval,
       },
       update: {
         name: parsed.data.name,

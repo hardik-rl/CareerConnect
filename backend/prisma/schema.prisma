@@ -88,6 +88,7 @@ model Job {
   jobType         JobType
   experienceLevel ExperienceLevel
   isActive        Boolean         @default(true)
+  expiresAt       DateTime?
   companyId       String
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -99,6 +100,15 @@ model Job {
   @@index([location])
   @@index([jobType])
   @@map("jobs")
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
 }
 
 model Application {
